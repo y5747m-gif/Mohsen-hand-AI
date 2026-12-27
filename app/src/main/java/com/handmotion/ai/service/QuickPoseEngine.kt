@@ -80,8 +80,11 @@ class QuickPoseEngine(
                     openSeenAt = now
                     comboPending = false
                 }
-                HandPose.FIST -> {
-                    comboPending = comboEnabled() && now - openSeenAt in COMBO_MIN_GAP_MS..COMBO_WINDOW_MS
+                // Both a fist and a thumbs-up are a "closed hand", which is what the
+                // screenshot combo looks for after the open palm.
+                HandPose.FIST, HandPose.THUMBS_UP -> {
+                    comboPending = comboEnabled() &&
+                        now - openSeenAt in COMBO_MIN_GAP_MS..COMBO_WINDOW_MS
                 }
                 else -> comboPending = false
             }

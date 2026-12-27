@@ -324,7 +324,9 @@ class HandCameraController(private val context: Context) {
                 return
             }
             val upright = HandLandmarkDetector.rotate(bitmap, image.imageInfo.rotationDegrees)
-            detector?.detect(upright, image.imageInfo.timestamp)
+            // MediaPipe live-stream timestamps are milliseconds, and the recorder uses
+            // the same value for durations: convert the camera's nanoseconds here.
+            detector?.detect(upright, image.imageInfo.timestamp / 1_000_000L)
             countFrame()
         } catch (t: Throwable) {
             Log.w(TAG, "Frame processing failed", t)

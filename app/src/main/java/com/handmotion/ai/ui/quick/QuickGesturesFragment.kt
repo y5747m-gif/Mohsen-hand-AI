@@ -19,6 +19,7 @@ import com.handmotion.ai.data.QuickGesture
 import com.handmotion.ai.data.QuickGestures
 import com.handmotion.ai.databinding.FragmentQuickGesturesBinding
 import com.handmotion.ai.service.RecognitionBus
+import com.handmotion.ai.service.RecognitionService
 import com.handmotion.ai.ui.HandMotionViewModel
 import kotlinx.coroutines.launch
 
@@ -55,6 +56,15 @@ class QuickGesturesFragment : Fragment() {
         binding.quickList.adapter = adapter
         binding.quickList.isNestedScrollingEnabled = false
 
+        binding.quickServiceButton.setOnClickListener {
+            val running = RecognitionBus.state.value.serviceRunning
+            viewLifecycleOwner.lifecycleScope.launch {
+                vm.settings.setServiceEnabled(!running)
+                if (running) RecognitionService.stop(requireContext())
+                else RecognitionService.start(requireContext())
+            }
+        }
+
         binding.quickSwitch.setOnCheckedChangeListener { button, checked ->
             if (!button.isPressed) return@setOnCheckedChangeListener
             viewLifecycleOwner.lifecycleScope.launch {
@@ -79,6 +89,10 @@ class QuickGesturesFragment : Fragment() {
                 }
                 launch {
                     RecognitionBus.state.collect { state ->
+                        binding.quickServiceButton.text = if (state.serviceRunning)
+                            getString(R.string.quick_stop_service)
+                        else
+                            getString(R.string.quick_start_service)
                         binding.poseLive.text = when {
                             !state.serviceRunning && !state.cameraActive ->
                                 getString(R.string.quick_live_off)

@@ -163,6 +163,8 @@
     <string name="quick_live_waiting">Live pose: none yet — hold your hand in front of the camera</string>
     <string name="quick_live_off">Live pose: start the recognition service to see what the camera reads</string>
     <string name="quick_live_pose_fmt">Live pose: %1$s (%2$.0f%%)</string>
+    <string name="quick_start_service">Start recognition so these gestures work</string>
+    <string name="quick_stop_service">Stop background recognition</string>
     <string name="quick_no_action">No action — tap to assign one</string>
     <string name="quick_note">A pose must be held still for a moment, and it fires once per hold: release it before it can trigger again.</string>
     <string name="quick_screenshot_note">“Open palm → close fist” ships bound to Take screenshot (Android 12 or newer, with the HandMotion accessibility service enabled). Open your hand, then close it into a fist.</string>

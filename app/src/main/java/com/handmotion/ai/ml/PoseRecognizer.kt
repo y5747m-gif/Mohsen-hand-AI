@@ -123,8 +123,8 @@ object PoseRecognizer {
         val toIndexMcp = dist(p[4], p[5]) / scale
         val toPinkyMcp = dist(p[4], p[17]) / scale
         val straight = straightness(p[2], p[3], p[4])
-        return 0.45f * ramp(toIndexMcp, 0.28f, 0.72f) +
-            0.35f * ramp(toPinkyMcp, 0.85f, 1.35f) +
+        return 0.45f * ramp(toIndexMcp, 0.26f, 0.60f) +
+            0.35f * ramp(toPinkyMcp, 0.80f, 1.15f) +
             0.20f * ramp(straight, 0.60f, 0.86f)
     }
 
@@ -156,9 +156,17 @@ object PoseRecognizer {
         // Open palm: all five fingers extended.
         candidates.add(HandPose.OPEN_PALM to min(min(min(t, i), min(m, r)), k))
 
+        // A thumb that points up out of a closed hand turns a fist into a thumbs-up,
+        // so the fist score gives way to it. A thumb tucked across the fingers (the
+        // usual fist) leaves the fist score untouched.
+        val thumbUp = p[4].y < p[0].y - 0.08f * scale &&
+            abs(p[4].y - p[2].y) > 0.35f * abs(p[4].x - p[2].x)
+        val thumbUpStrength = if (thumbUp) ramp(t, EXTENDED, 0.9f) else 0f
+
         // Closed fist: the four long fingers are curled (the thumb may be either way,
         // so a tucked thumb does not lower the score).
-        candidates.add(HandPose.FIST to min(min(curl(i), curl(m)), min(curl(r), curl(k))))
+        val fistCurl = min(min(curl(i), curl(m)), min(curl(r), curl(k)))
+        candidates.add(HandPose.FIST to fistCurl * (1f - 0.75f * thumbUpStrength))
 
         // Peace sign: index + middle straight, ring + pinky curled.
         candidates.add(HandPose.PEACE to min(min(i, m), min(curl(r), curl(k))))
@@ -166,17 +174,12 @@ object PoseRecognizer {
         // Three fingers: index, middle and ring straight, pinky curled.
         candidates.add(HandPose.THREE_UP to min(min(min(i, m), r), curl(k)))
 
-        // Point: only the index finger is extended.
-        candidates.add(
-            HandPose.POINT_UP to min(min(curl(m), curl(r)), min(curl(k), curl(t))) * i
-        )
+        // Point: only the index finger is extended (the thumb may rest on the side).
+        candidates.add(HandPose.POINT_UP to min(min(curl(m), curl(r)), curl(k)) * i)
 
-        // Thumbs up: fist with an extended thumb that points up in the image.
-        val thumbUp = p[4].y < p[0].y - 0.10f * scale &&
-            abs(p[4].y - p[2].y) > 0.6f * abs(p[4].x - p[2].x)
-        val fistPart = min(min(curl(i), curl(m)), min(curl(r), curl(k)))
+        // Thumbs up: closed hand with an extended thumb that points up in the image.
         candidates.add(
-            HandPose.THUMBS_UP to min(t, fistPart) * (if (thumbUp) 1f else 0.45f)
+            HandPose.THUMBS_UP to min(t, fistCurl) * (if (thumbUp) 1f else 0.40f)
         )
 
         // Pinch / OK: thumb and index tips touch while at least two other fingers are out.

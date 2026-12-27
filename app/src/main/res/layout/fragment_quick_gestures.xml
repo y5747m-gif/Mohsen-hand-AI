@@ -52,6 +52,16 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quick_service_button"
+            style="@style/Widget.HandMotion.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/quick_start_service"
+            app:icon="@drawable/ic_play"
+            app:iconTint="@color/accent" />
+
         <TextView
             android:id="@+id/pose_live"
             android:layout_width="match_parent"

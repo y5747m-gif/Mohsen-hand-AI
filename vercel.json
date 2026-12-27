@@ -9,7 +9,7 @@
   "redirects": [
     {
       "source": "/downloads/handmotion-ai.apk",
-      "destination": "https://github.com/y5747m-gif/Mohsen-hand-AI/releases/download/apk-52074011914/app-release.apk",
+      "destination": "https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk",
       "permanent": false,
       "statusCode": 302
     }
