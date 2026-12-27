@@ -34,6 +34,28 @@ Honest caveats from the same run:
 These numbers describe the **algorithm** under synthetic noise. They are not a promise
 about your gesture, your lighting or your phone.
 
+## Built-in pose validation
+
+`tools/validate_poses.py` is a faithful Python mirror of `ml/PoseRecognizer.kt`. It builds
+synthetic 21-landmark hands from the MediaPipe skeleton proportions for all seven poses
+and evaluates the exact same thresholds used on the device.
+
+| Test | Result |
+|---|---|
+| 7 poses × 5 variants (upright, ±12° rotation, small+corner, large+corner) | **35/35** |
+| 7 poses × 25 trials with σ = 0.012 landmark noise (1.2% of hand size) | **174/175** |
+| Only misread | one open palm with a lost pinky, reported as *three fingers* |
+
+That run caught a real defect before it shipped: a closed hand with a raised thumb was
+classified as a fist, because the fist score ignored the thumb. Poses are now promoted by
+`thumbUpStrength`, and a fist that loses the promotion falls back to 0.4 confidence —
+below the 0.55 reporting threshold — instead of guessing.
+
+These numbers describe the **geometry of the recogniser under synthetic landmarks**, not
+your hand in your lighting: real thumbs are shorter than the model, fingers curl in
+different orders, and MediaPipe occasionally drops a fingertip. The live pose chip in the
+Studio and the Testing Lab is what tells you how it behaves on your phone.
+
 ## What the app reports
 
 The **Testing Lab** measures what actually matters — recognition during a live test:

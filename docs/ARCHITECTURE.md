@@ -9,27 +9,31 @@ com.handmotion.ai
 │   ├── Landmark.kt              HandFrame, GestureFeatures, RecognitionResult, SampleStats
 │   ├── HandLandmarkDetector.kt   MediaPipe wrapper (LIVE_STREAM, GPU, offline asset)
 │   ├── FeatureExtractor.kt       landmarks → 3-channel feature vectors
-│   └── GestureClassifier.kt      template (k-NN style) classifier + thresholds
+│   ├── GestureClassifier.kt      template (k-NN style) classifier + thresholds
+│   └── PoseRecognizer.kt         geometric finger-extension pose recognition
 ├── data/
 │   ├── db/                      Room: gestures, gesture_samples, gesture_sequences
 │   ├── GestureRepository.kt      library CRUD, classifier rebuild, export/import
 │   ├── SequenceRepository.kt     sequence CRUD
-│   └── SettingsRepository.kt     DataStore preferences
+│   ├── QuickGestureConfig.kt     built-in quick gestures + their assignments
+│   └── SettingsRepository.kt     DataStore preferences (incl. quick gestures)
 ├── actions/
 │   ├── ActionModels.kt          ActionType, ActionStep, SequenceStep, AccessibilityAction
 │   ├── ActionExecutor.kt         executes the assigned action
 │   └── SequenceEngine.kt         multi-gesture sequence state machine
 ├── camera/
-│   ├── HandCameraController.kt  CameraX preview + analysis, RGBA→bitmap, mirror/rotate
-│   └── HandSkeletonView.kt       21-landmark skeleton + wrist trail overlay
+│   ├── HandCameraController.kt  CameraX preview + analysis, RGBA/YUV→bitmap, retries
+│   ├── CameraCoordinator.kt     UI ⇄ service camera hand-over flag
+│   └── HandSkeletonView.kt      21-landmark skeleton + wrist trail overlay
 ├── service/
 │   ├── RecognitionService.kt     foreground service: buffer → segment → classify → act
+│   ├── QuickPoseEngine.kt        built-in poses → hold-to-confirm triggers + combo
 │   ├── HandMotionAccessibilityService.kt  global actions & synthetic scroll
 │   ├── FeedbackOverlay.kt        floating confirmation overlay
 │   ├── RecognitionBus.kt         StateFlow bridge between service and UI
 │   └── BootReceiver.kt           restarts recognition after reboot
-└── ui/                           Library, Studio, Action assignment, Sequences,
-                                 Testing Lab, Settings (+ shared view-model)
+└── ui/                           Library, Studio, Quick gestures, Action assignment,
+                                 Sequences, Testing Lab, Settings (+ shared view-model)
 ```
 
 ## Feature extraction
@@ -107,3 +111,79 @@ feature vectors, so gestures are portable.
 `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`) is bundled in
 `app/src/main/assets`. MediaPipe runs on the GPU delegate with no network access, and no
 code path performs recognition in the cloud.
+
+## Built-in quick gestures (no recording)
+
+`PoseRecognizer` is deliberately *not* a template matcher. For every finger it measures
+two orientation-independent signals from the 21 landmarks:
+
+```
+reach        = dist(wrist, tip) / dist(wrist, pip)      ~1.9 straight, ~0.75 curled
+straightness = angle at PIP / π                          ~0.97 straight, ~0.5 curled
+fingerScore  = 0.62 · ramp(reach, 1.06…1.42) + 0.38 · ramp(straightness, 0.62…0.90)
+```
+
+`ramp` is a clamped linear map, so every score is 0…1 and independent of hand size,
+distance and rotation. The thumb uses the thumb-tip ↔ index-MCP distance, the
+thumb-tip ↔ pinky-MCP span and the IP-joint angle instead, because a folded thumb sits
+against the palm rather than towards the wrist.
+
+Poses are then matched as conjunctions of those five scores (the *weakest* required
+condition wins), which keeps the decision explainable:
+
+| Pose | Score |
+|---|---|
+| Open palm | min(thumb, index, middle, ring, pinky) |
+| Closed fist | min(1−index, 1−middle, 1−ring, 1−pinky) · (1 − 0.75·thumbUpStrength) |
+| Peace | min(index, middle, 1−ring, 1−pinky) |
+| Three fingers | min(index, middle, ring, 1−pinky) |
+| Point up | min(1−middle, 1−ring, 1−pinky) · index |
+| Thumbs up | min(thumb, fistCurl) · (1.0 if the thumb points up else 0.4) |
+| Pinch / OK | min(ramp(0.62 − tipGap), max(middle, ring, pinky)) |
+
+`thumbUpStrength` exists so that a raised thumb *promotes* a closed hand to thumbs-up
+instead of being swallowed by the (equally confident) fist score — a bug the offline
+validator caught. Anything below 0.55 confidence is reported as "no pose" rather than
+guessed.
+
+`QuickPoseEngine` turns that per-frame reading into events:
+
+* a pose must be held for `quickHoldMs` (default 450 ms) before it fires;
+* it fires **once per hold** — the pose must change or be released first;
+* a 700 ms cooldown absorbs jitter around a threshold;
+* up to 3 consecutive frames without a pose are tolerated, so a single dropped
+  detection does not restart the hold;
+* the combo `open_then_fist` fires when the pose goes from an open palm to a *closed*
+  hand (fist **or** thumbs up) within 100 ms…2200 ms; plain fist triggers are then
+  blocked for 1.5 s so the combo wins.
+
+Assignments live in DataStore as JSON (`quick_assignments`), overlaid on the built-in
+defaults at read time, so a new quick gesture added by an app update is available
+immediately without a migration. Enabling a quick gesture and enabling its action are a
+single switch: assigning an action arms it.
+
+## Camera lifecycle and sharing
+
+Only one process-wide client can hold the camera, and MediaPipe can fail to initialise
+its GPU delegate on a given device. `HandCameraController` therefore owns everything it
+needs:
+
+* its own single-thread analysis executor and `HandlerThread` (created on start,
+  released on stop), so a controller can be created and destroyed with a screen — the
+  earlier shared executor made the Studio's camera die permanently after the first
+  navigation;
+* `start()` / `stop()` are idempotent and guarded against concurrent calls;
+* the analysis pipeline is bound through the caller's `LifecycleOwner`, so a stopped
+  screen releases the camera;
+* `CameraCoordinator.uiCameraActive` tells the background service to release the camera
+  while the Studio or Testing Lab previews it, and the service's 250 ms loop takes it
+  back afterwards;
+* frames are converted to ARGB with correct channel order (RGBA_8888, or a manual
+  YUV_420_888 fallback), rotated upright, and timestamped in **milliseconds** —
+  MediaPipe's live-stream unit, and what the recorder uses for durations;
+* all callbacks are delivered on the main thread, together with a `CameraStatus`
+  (delegate, fps, hand visibility) for the diagnostics lines.
+
+`HandLandmarkDetector` tries the GPU delegate, falls back to CPU when construction
+throws, bumps repeated timestamps, and rebuilds itself on the CPU delegate after 8
+consecutive errors.
