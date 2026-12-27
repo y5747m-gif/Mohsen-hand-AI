@@ -156,16 +156,14 @@ object ActionExecutor {
     }
 
     /**
-     * Takes a system screenshot.
-     *
-     * Android 12 (API 31) added an accessibility global action for screenshots, which
-     * needs no extra permission beyond the accessibility service the app already uses.
-     * Older releases have no public API for it (MediaProjection would require a
-     * consent dialog on every capture), so we say so instead of failing silently.
+     * Takes a system screenshot through the accessibility service (Android 11+): the
+     * framework global action on Android 12+, `AccessibilityService.takeScreenshot` on
+     * Android 11. No extra permission is needed beyond the accessibility service the app
+     * already uses — MediaProjection would require a consent dialog on every capture.
      */
     private fun takeScreenshot(context: Context): Result {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return Result(false, "Screenshots need Android 12 or newer")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return Result(false, "Screenshots need Android 11 or newer")
         }
         val service = HandMotionAccessibilityService.instance
             ?: return Result(false, "Enable the HandMotion accessibility service to take screenshots")
