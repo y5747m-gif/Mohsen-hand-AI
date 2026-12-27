@@ -33,6 +33,15 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
+      - name: Resolve app version
+        id: version
+        run: |
+          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          echo "name=${VERSION_NAME:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "code=${VERSION_CODE:-0}" >> "$GITHUB_OUTPUT"
+          echo "App version: ${VERSION_NAME:-unknown} (code ${VERSION_CODE:-0})"
+
       - name: Build debug APK
         run: |
           set -o pipefail
@@ -96,14 +105,17 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish GitHub Release with APKs
-        if: success() && github.event_name != 'pull_request'
+        # Publish only from main pushes so feature branches don't spam releases
+        # and 'releases/latest' always tracks a real main build.
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_id }}
-          name: HandMotion AI APK (build ${{ github.run_number }})
+          name: HandMotion AI v${{ steps.version.outputs.name }} (build ${{ github.run_number }})
           body: |
-            Debug and release APKs built from commit ${{ github.sha }}.
-            Download the .apk asset below and install it on your Android phone.
+            Version ${{ steps.version.outputs.name }} (versionCode ${{ steps.version.outputs.code }}), built from commit ${{ github.sha }}.
+            Download **app-release.apk** below and install it on your Android phone (Android 8.0+).
+            Website download button: https://mohsen-hand-ai.vercel.app
           files: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
