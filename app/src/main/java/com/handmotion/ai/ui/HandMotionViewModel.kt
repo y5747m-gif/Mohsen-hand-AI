@@ -58,7 +58,7 @@ class HandMotionViewModel(app: Application) : AndroidViewModel(app) {
             actionType = actionType,
             actionPayload = actionPayload,
             confidenceThreshold = threshold,
-            color = 0xFF4F8CFF.toInt()
+            color = 0xFFFFFFFF.toInt()
         )
         onDone(id)
     }

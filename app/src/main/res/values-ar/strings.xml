@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HandMotion AI</string>
+    <string name="tagline">المستخدم لا يتعلم كيف يتحكم في HandMotion AI.\nHandMotion AI يتعلم كيف يريد المستخدم التحكم في هاتفه.</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_studio">الاستوديو</string>
+    <string name="nav_lab">المختبر</string>
+    <string name="nav_sequences">السلاسل</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Service / permissions -->
+    <string name="notification_channel_name">التعرف على الإيماءات</string>
+    <string name="notification_channel_description">يُبقي متعرف الإيماءات بالكاميرا يعمل في الخلفية.</string>
+    <string name="notification_title">HandMotion AI ينتبه لحركات يدك</string>
+    <string name="notification_text">تنفيذ واحدة من إيماءاتك سيشغّل الإجراء المرتبط بها.</string>
+    <string name="action_stop">إيقاف التعرف</string>
+    <string name="accessibility_service_label">إيماءات HandMotion AI</string>
+    <string name="accessibility_service_description">ينفذ إجراءات النظام التي تربطها بالإيماءات: رجوع، الرئيسية، التطبيقات الأخيرة، الإشعارات، التمرير، ونقرات بسيطة. لا يقرأ محتوى الشاشة أبدًا.</string>
+
+    <!-- Library -->
+    <string name="library_title">إيماءاتي</string>
+    <string name="library_empty">لا توجد إيماءات بعد.\nأنشئ أول إيماءة من الاستوديو.</string>
+    <string name="create_gesture">إنشاء إيماءة جديدة</string>
+    <string name="duplicate">تكرار</string>
+    <string name="export">تصدير</string>
+    <string name="delete">حذف</string>
+    <string name="edit">تعديل</string>
+    <string name="samples_fmt">عدد العينات: %1$d</string>
+    <string name="threshold_fmt">حد الثقة %1$.2f</string>
+    <string name="action_none">لم يُسند إجراء</string>
+    <string name="exported_to">تم التصدير إلى %1$s</string>
+    <string name="import_gesture">استيراد إيماءة</string>
+    <string name="import_library">استيراد ملف مكتبة</string>
+
+    <!-- Studio -->
+    <string name="studio_title">استوديو الإيماءات</string>
+    <string name="studio_step_intro_title">1 · اختر اسم الإيماءة</string>
+    <string name="studio_step_intro_body">اخترع أي حركة ليدك — ترجيح، قبضة، تمرير، إشارة. لا توجد إيماءات جاهزة: أنت من يسجلها والتطبيق يتعلمها.</string>
+    <string name="studio_name_hint">اسم الإيماءة</string>
+    <string name="studio_step_record_title">2 · سجّل 3–5 عينات</string>
+    <string name="studio_step_record_body">ارفع يدك أمام الكاميرا، اضغط «بدء التسجيل»، نفّذ الحركة مرة واحدة ثم أوقف. كرّر من 3 إلى 5 مرات مع اختلافات طبيعية بسيطة.</string>
+    <string name="start_recording">بدء التسجيل</string>
+    <string name="stop_recording">إيقاف التسجيل</string>
+    <string name="recording">جارٍ التسجيل…</string>
+    <string name="sample_count_fmt">العينات: %1$d / 5</string>
+    <string name="analyze_samples">تحليل العينات</string>
+    <string name="recognition_preview">3 · معاينة التعرف</string>
+    <string name="save_gesture">حفظ الإيماءة</string>
+    <string name="test_gesture">اختبارها في المختبر</string>
+    <string name="studio_saved">تم حفظ الإيماءة: %1$s</string>
+    <string name="studio_need_samples">سجّل 3 عينات على الأقل أولًا.</string>
+    <string name="studio_no_hand">لم تُرصد يد — اقترب من الكاميرا.</string>
+    <string name="studio_analysis_title">تحليل العينات</string>
+    <string name="preview_match_fmt">مطابقة: %1$s (%2$.0f%%)</string>
+    <string name="preview_no_match">لا مطابقة بعد</string>
+    <string name="assign_action">4 · إسناد إجراء</string>
+    <string name="studio_recording_tip">نصيحة: اجعل مدة الحركة متشابهة في كل مرة.</string>
+
+    <!-- Sample analysis table -->
+    <string name="col_sample">العينة</string>
+    <string name="col_frames">الإطارات</string>
+    <string name="col_duration">المدة</string>
+    <string name="col_speed">متوسط السرعة</string>
+    <string name="col_path">المسار</string>
+    <string name="col_energy">الطاقة</string>
+
+    <!-- Action assignment -->
+    <string name="action_assignment_title">إسناد إجراء</string>
+    <string name="action_category">الفئة</string>
+    <string name="choose_app">اختر تطبيقًا</string>
+    <string name="choose_accessibility_action">اختر إجراء إتاحة</string>
+    <string name="action_sequence_editor">سلسلة الإجراءات</string>
+    <string name="add_action_step">إضافة خطوة إجراء</string>
+    <string name="save_action">حفظ الإجراء</string>
+    <string name="action_saved">تم إسناد الإجراء</string>
+    <string name="test_action">اختبار الإجراء</string>
+    <string name="launch_app_hint">اكتب اسم الحزمة أو اختر تطبيقًا من الأسفل.</string>
+    <string name="search_hint">بحث…</string>
+
+    <!-- Sequences -->
+    <string name="sequences_title">سلاسل الإيماءات</string>
+    <string name="sequences_empty">اربط عدة إيماءات في أمر واحد.\nمثال: كف مفتوح ← إشارة ← تمرير لليسار ← فتح الكاميرا.</string>
+    <string name="create_sequence">إنشاء سلسلة</string>
+    <string name="sequence_editor_title">محرر السلسلة</string>
+    <string name="sequence_name_hint">اسم السلسلة</string>
+    <string name="add_gesture_step">إضافة إيماءة</string>
+    <string name="max_gap_hint">أقصى وقت بين الإيماءات (مللي ثانية)</string>
+    <string name="required_hand">اليد المطلوبة</string>
+    <string name="min_confidence">دقة التعرف</string>
+    <string name="repetition_count">عدد التكرارات</string>
+    <string name="cancel_gesture">إيماءة الإلغاء</string>
+    <string name="none">لا شيء</string>
+    <string name="any_hand">أي يد</string>
+    <string name="left_hand">اليسرى</string>
+    <string name="right_hand">اليمنى</string>
+    <string name="save_sequence">حفظ السلسلة</string>
+    <string name="sequence_saved">تم حفظ السلسلة</string>
+    <string name="sequence_step_fmt">الخطوة %1$d · %2$s</string>
+    <string name="sequence_empty_steps">أضف إيماءة واحدة على الأقل.</string>
+    <string name="sequence_action">الإجراء عند الإكمال</string>
+
+    <!-- Testing Lab -->
+    <string name="lab_title">مختبر الاختبار</string>
+    <string name="lab_intro">اختبر الإيماءة مرارًا قبل الاعتماد عليها. الدقة هنا تُقاس على إيماءات تنفذها الآن — ولا تُحسب من عينات التدريب وحدها أبدًا.</string>
+    <string name="select_gesture">اختر إيماءة</string>
+    <string name="start_test">بدء الاختبار</string>
+    <string name="stop_test">إيقاف الاختبار</string>
+    <string name="expected">المتوقع</string>
+    <string name="detected">المكتشف</string>
+    <string name="accuracy">الدقة على عينات الاختبار</string>
+    <string name="false_detections">الاكتشافات الخاطئة</string>
+    <string name="latency">زمن التعرف</string>
+    <string name="success">نجاح</string>
+    <string name="failure">فشل</string>
+    <string name="test_result_fmt">%1$d / %2$d صحيحة</string>
+    <string name="latency_fmt">%1$d مللي ثانية</string>
+    <string name="run_cross_validation">فحص «ترك واحد خارج» على عينات التدريب</string>
+    <string name="cross_validation_result">ترك واحد خارج: %1$d / %2$d صحيحة</string>
+    <string name="test_idle">اضغط «بدء الاختبار» ونفّذ الإيماءة 10 مرات.</string>
+    <string name="test_success">ناجح</string>
+    <string name="test_fail">فاشل</string>
+    <string name="test_accuracy_note">الدقة المعروضة تعكس فقط عينات الاختبار المسجلة في هذه الجلسة.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_service">خدمة التعرف</string>
+    <string name="settings_service_toggle">تشغيل التعرف في الخلفية</string>
+    <string name="settings_permissions">الأذونات</string>
+    <string name="settings_camera">الكاميرا</string>
+    <string name="settings_notifications">الإشعارات</string>
+    <string name="settings_overlay">العرض فوق التطبيقات الأخرى</string>
+    <string name="settings_accessibility">خدمة الإتاحة</string>
+    <string name="settings_write_settings">تعديل إعدادات النظام (السطوع)</string>
+    <string name="settings_recognition">التعرف</string>
+    <string name="settings_default_threshold">عتبة الثقة الافتراضية</string>
+    <string name="settings_hold_time">مدة الثبات قبل التنفيذ (مللي ثانية)</string>
+    <string name="settings_mirror">قلب معاينة الكاميرا أفقيًا</string>
+    <string name="settings_feedback">إظهار طبقة الملاحظات</string>
+    <string name="settings_library">مكتبة الإيماءات</string>
+    <string name="settings_export_all">تصدير كل الإيماءات</string>
+    <string name="settings_import_all">استيراد ملف إيماءات</string>
+    <string name="settings_about">حول</string>
+    <string name="about_body">يسجّل HandMotion AI إيماءاتك الخاصة ويتعلم التعرف عليها على الجهاز نفسه. يعمل التعرف دون اتصال بالإنترنت تمامًا عبر Hand landmarker من MediaPipe، ومكتبة إيماءاتك لا تغادر الجهاز إلا إذا صدّرتها بنفسك.</string>
+    <string name="permission_needed">مطلوب إذن</string>
+    <string name="grant">منح</string>
+
+    <!-- Camera diagnostics / live pose -->
+    <string name="studio_pose_waiting">لا توجد يد أمام الكاميرا — ارفع كفك نحوها</string>
+    <string name="studio_pose_unknown">رُصدت يد — ثبّت وضعية واضحة</string>
+    <string name="studio_pose_fmt">%1$s %2$s · %3$.0f%%</string>
+    <string name="studio_camera_status_fmt">الكاميرا: %1$s · معالجة %2$s · %3$d إطار/ث</string>
+    <string name="settings_diagnostics">تشخيص الكاميرا</string>
+    <string name="settings_diagnostics_idle">التعرف متوقف — شغّل خدمة الخلفية لرؤية تشخيص الكاميرا.</string>
+    <string name="settings_diagnostics_no_camera">التعرف مفعّل لكن الكاميرا محررة (شاشة تستخدمها) أو ما زالت قيد البدء…</string>
+    <string name="settings_diagnostics_fmt">الكاميرا: %1$s · معالجة %2$s · %3$d إطار/ث · وضعية: %4$s (%5$d%%)</string>
+    <string name="settings_quick_status_fmt">%1$d من %2$d إيماءة سريعة جاهزة</string>
+
+    <!-- Quick gestures (built-in poses, no recording needed) -->
+    <string name="quick_title">الإيماءات السريعة</string>
+    <string name="quick_intro">وضعيات يد جاهزة تعمل فورًا — بلا تسجيل ولا تدريب. الكف المفتوح، القبضة، علامة السلام، الإبهام لأعلى وغيرها تُقرأ مباشرة من يدك. اربط أيًّا منها بأي إجراء، تمامًا مثل إيماءاتك الخاصة.</string>
+    <string name="quick_enable">تفعيل الإيماءات السريعة</string>
+    <string name="quick_live_waiting">الوضعية الحية: لا شيء بعد — ارفع يدك أمام الكاميرا</string>
+    <string name="quick_live_off">الوضعية الحية: شغّل خدمة التعرف لرؤية ما تقرأه الكاميرا</string>
+    <string name="quick_live_pose_fmt">الوضعية الحية: %1$s (%2$.0f%%)</string>
+    <string name="quick_start_service">شغّل التعرف لتعمل هذه الإيماءات</string>
+    <string name="quick_stop_service">إيقاف التعرف في الخلفية</string>
+    <string name="quick_no_action">لا إجراء — اضغط لإسناد واحد</string>
+    <string name="quick_note">يجب أن تثبت الوضعية للحظة، وتُنفَّذ مرة واحدة لكل ثبات: افردها قبل أن تتمكن من التفعيل مجددًا.</string>
+    <string name="quick_screenshot_note">«الكف المفتوح ← قبضة» مرتبط مبدئيًا بالتقاط لقطة الشاشة (أندرويد 12 أو أحدث مع تفعيل خدمة الإتاحة). افتح كفك ثم اقبضه.</string>
+    <string name="library_quick_title">الإيماءات السريعة</string>
+    <string name="library_quick_subtitle">الكف المفتوح، القبضة، مزيج لقطة الشاشة — بلا تسجيل</string>
+    <string name="library_quick_enabled_fmt">%1$d جاهزة — اضغط للتعديل</string>
+    <string name="action_assignment_quick_fmt">إيماءة سريعة: %1$s %2$s</string>
+</resources>

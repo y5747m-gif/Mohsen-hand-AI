@@ -195,7 +195,7 @@ class GestureRepository(private val context: Context) {
             sampleCount = features.size,
             confidenceThreshold = o.optDouble("confidenceThreshold", 0.85).toFloat(),
             createdAt = now,
-            color = o.optInt("color", 0xFF4F8CFF.toInt())
+            color = o.optInt("color", 0xFFFFFFFF.toInt())
         )
         val id = gestureDao.insertGestureWithSamples(
             g,

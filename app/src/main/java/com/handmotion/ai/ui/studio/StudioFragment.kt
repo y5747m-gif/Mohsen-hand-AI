@@ -111,6 +111,10 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
     private fun startCamera() {
         if (_binding == null) return
+        // Claim the camera BEFORE binding so the background recognition service
+        // starts releasing it (it polls every 250 ms); binding first would make our
+        // session race the service's and the camera would "conflict" again.
+        CameraCoordinator.acquireUiCamera()
         // One controller per view: reusing it keeps start() idempotent across
         // onViewCreated / onResume / permission-callback without rebinding races.
         val controller = camera ?: HandCameraController(requireContext()).also {
