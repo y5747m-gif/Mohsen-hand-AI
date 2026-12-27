@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,6 +48,24 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee build-release.log
 
+      - name: Report build errors as annotations
+        if: failure()
+        run: |
+          OUT=$(mktemp)
+          for f in build-debug.log build-release.log; do
+            [ -f "$f" ] || continue
+            {
+              echo "===== $f : error lines ====="
+              grep -nE "FAILURE:|What went wrong|Execution failed|Caused by:|^e: |error:|Unresolved reference|Compilation error|Could not resolve|Failed to|FAILED|schema" "$f" | head -n 150
+              echo "===== $f : last 60 lines ====="
+              tail -n 60 "$f"
+            } >> "$OUT"
+          done
+          if [ -s "$OUT" ]; then
+            ESC=$(python3 -c "import sys; d=open(sys.argv[1]).read(); print(d.replace('%','%25').replace(chr(13),'%0D').replace(chr(10),'%0A'))" "$OUT")
+            echo "::error title=Build failure details::$ESC"
+          fi
+
       - name: Upload build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -70,9 +91,15 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-      - name: Upload Room schemas
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release with APKs
+        if: success() && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: room-schemas
-          path: app/schemas/
-          if-no-files-found: ignore
+          tag_name: apk-${{ github.run_id }}
+          name: HandMotion AI APK (build ${{ github.run_number }})
+          body: |
+            Debug and release APKs built from commit ${{ github.sha }}.
+            Download the .apk asset below and install it on your Android phone.
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
