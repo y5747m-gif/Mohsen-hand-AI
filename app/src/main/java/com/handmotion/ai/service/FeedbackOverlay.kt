@@ -29,7 +29,7 @@ class FeedbackOverlay(private val context: Context) {
                     setPadding(48, 32, 48, 32)
                     textSize = 18f
                     setTextColor(0xFFFFFFFF.toInt())
-                    text = text
+                    this.text = text
                 }
                 val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY

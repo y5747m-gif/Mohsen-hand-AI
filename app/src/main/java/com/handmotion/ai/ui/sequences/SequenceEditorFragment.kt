@@ -165,23 +165,25 @@ class SequenceEditorFragment : Fragment() {
         }
         val maxGap = binding.maxGap.text.toString().toLongOrNull() ?: 3000L
         val reps = binding.repetitionCount.text.toString().toIntOrNull() ?: 1
-        val entity = GestureSequenceEntity(
-            id = sequenceId,
-            name = name,
-            stepsJson = SequenceStep.listToJson(steps),
-            maxGapMs = maxGap.coerceIn(200, 10000),
-            requiredHand = handOptions[binding.requiredHand.selectedItemPosition.coerceIn(0, 2)],
-            minConfidence = binding.minConfidence.value.coerceIn(0.5f, 0.99f),
-            repetitionCount = reps.coerceIn(1, 5),
-            cancelGestureId = cancelGestureId,
-            actionType = selectedAction.id,
-            actionPayload = actionPayload,
-            createdAt = vm.allSequences().firstOrNull { it.id == sequenceId }?.createdAt
-                ?: System.currentTimeMillis()
-        )
-        vm.saveSequence(entity) {
-            Toast.makeText(requireContext(), R.string.sequence_saved, Toast.LENGTH_SHORT).show()
-            findNavController().popBackStack()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val entity = GestureSequenceEntity(
+                id = sequenceId,
+                name = name,
+                stepsJson = SequenceStep.listToJson(steps),
+                maxGapMs = maxGap.coerceIn(200, 10000),
+                requiredHand = handOptions[binding.requiredHand.selectedItemPosition.coerceIn(0, 2)],
+                minConfidence = binding.minConfidence.value.coerceIn(0.5f, 0.99f),
+                repetitionCount = reps.coerceIn(1, 5),
+                cancelGestureId = cancelGestureId,
+                actionType = selectedAction.id,
+                actionPayload = actionPayload,
+                createdAt = vm.allSequences().firstOrNull { it.id == sequenceId }?.createdAt
+                    ?: System.currentTimeMillis()
+            )
+            vm.saveSequence(entity) {
+                Toast.makeText(requireContext(), R.string.sequence_saved, Toast.LENGTH_SHORT).show()
+                findNavController().popBackStack()
+            }
         }
     }
 

@@ -205,7 +205,7 @@ class HandCameraController(
 
     /** Converts an RGBA_8888 ImageProxy into a Bitmap, honoring row padding. */
     private fun ImageProxy.toBitmapCompat(): Bitmap? {
-        if (format != ImageFormat.RGBA_8888 && format != ImageFormat.FLEX_RGBA_8888) return null
+        if (format != ImageFormat.FLEX_RGBA_8888) return null
         val plane = planes.getOrNull(0) ?: return null
         val buffer: ByteBuffer = plane.buffer
         val pixelStride = plane.pixelStride

@@ -13,6 +13,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.handmotion.ai.R
 import com.handmotion.ai.actions.ActionExecutor
 import com.handmotion.ai.actions.ActionStep
 import com.handmotion.ai.actions.ActionType
