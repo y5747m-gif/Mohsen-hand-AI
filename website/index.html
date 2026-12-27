@@ -139,7 +139,7 @@
   <div class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Native Android app · Fully offline · MediaPipe</span>
+        <span class="eyebrow" id="version-badge"><span class="dot" aria-hidden="true"></span> Native Android app · Fully offline · MediaPipe</span>
         <h1>You don’t learn HandMotion AI.<br><span class="grad">It learns you.</span></h1>
         <p class="lede">Users don’t learn how to control HandMotion AI. HandMotion AI learns how users want to control their phones. Invent a hand movement, record it a few times, and bind it to any action — there are no predefined gestures to memorize.</p>
         <div class="cta-row">
@@ -147,6 +147,11 @@
           <a class="btn btn-ghost" href="#how">See how it works</a>
         </div>
         <p class="hero-note">Android 8.0+ (API 26) · Recognition runs 100% on-device · No account, no network</p>
+        <div class="cta-row">
+          <a class="btn btn-primary app-download" data-platform="android" href="/downloads/handmotion-ai.apk" download="HandMotion-AI.apk">تحميل التطبيق للاندرويد ⬇</a>
+        </div>
+        <p class="hero-note" id="android-download-note">نسخة 1.0.0 · ملف APK · التحميل يبدأ مباشرة من موقعنا</p>
+        <p class="hero-note" id="unsupported-download-note" hidden>تطبيق HandMotion AI متاح حاليًا لأجهزة أندرويد (8.0+) فقط.</p>
       </div>
 
       <div class="phone" aria-hidden="true">
@@ -286,29 +291,27 @@
   </section>
 
   <!-- Download -->
-  <section id="download" class="alt">
+  <section id="download" class="alt" dir="rtl" lang="ar">
     <div class="wrap two">
       <div>
-        <h2 class="section-title">Build &amp; install</h2>
-        <p class="section-sub">HandMotion AI is an open Android Studio project. Build a debug or release APK in minutes, or open it in Android Studio and press Run.</p>
-        <ul class="check">
-          <li><b>Requirements:</b> Android Studio Hedgehog+, JDK 17, SDK 35, device on Android 8.0+.</li>
-          <li><b>Debug APK:</b> <code>app/build/outputs/apk/debug/</code></li>
-          <li><b>Release APK:</b> <code>app/build/outputs/apk/release/</code> (signing via env vars — see docs).</li>
-          <li><b>Source:</b> <a href="https://github.com/y5747m-gif/Mohsen-hand-AI" target="_blank" rel="noopener">github.com/y5747m-gif/Mohsen-hand-AI</a></li>
-        </ul>
+        <h2 class="section-title">حمّل تطبيق HandMotion AI</h2>
+        <p class="section-sub">اضغط على زر التحميل وابدأ تنزيل ملف APK مباشرة، من غير المرور بصفحة GitHub.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary app-download" data-platform="android" href="/downloads/handmotion-ai.apk" download="HandMotion-AI.apk">تحميل التطبيق للاندرويد ⬇</a>
+          <a class="btn btn-ghost" href="https://github.com/y5747m-gif/Mohsen-hand-AI" target="_blank" rel="noopener noreferrer">الكود المصدري على GitHub ↗</a>
+        </div>
+        <p class="hero-note" id="android-download-version">نسخة 1.0.0 · حجم تقريبي 41 ميجابايت · يتطلب أندرويد 8.0 أو أحدث</p>
+        <p class="hero-note" id="android-download-unavailable" hidden>رابط التحميل غير متاح الآن. يرجى المحاولة مرة أخرى بعد قليل.</p>
+        <p class="hero-note" id="unsupported-download-section-note" hidden>التطبيق متاح حاليًا لأجهزة أندرويد فقط. إذا كنت تتصفح من الكمبيوتر، افتح الموقع من هاتفك الأندرويد أو انقل ملف APK إليه.</p>
       </div>
       <div>
-        <pre><code># from the repository root
-./gradlew :app:assembleDebug
-
-# install on a connected phone
-adb install -r app/build/outputs/apk/debug/app-debug.apk</code></pre>
-        <p style="color:var(--muted)">First launch asks for the camera permission. Display-over-other-apps, Accessibility and Modify-system-settings are optional extras.</p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/y5747m-gif/Mohsen-hand-AI" target="_blank" rel="noopener">View source on GitHub ↗</a>
-          <a class="btn btn-ghost" href="https://github.com/y5747m-gif/Mohsen-hand-AI/blob/main/docs/BUILD.md" target="_blank" rel="noopener">Full build guide</a>
-        </div>
+        <h2 class="section-title">طريقة التثبيت</h2>
+        <ul class="check">
+          <li><b>١.</b> بعد انتهاء التنزيل، افتح ملف <code>HandMotion-AI.apk</code> من إشعار التحميل أو مجلد التنزيلات.</li>
+          <li><b>٢.</b> اسمح بتثبيت التطبيقات من المتصفح أو مدير الملفات إذا طلب النظام ذلك.</li>
+          <li><b>٣.</b> اضغط «تثبيت». عند أول تشغيل، اسمح بالكاميرا؛ أما الصلاحيات الاختيارية فتُفعّل عند الحاجة.</li>
+        </ul>
+        <p style="color:var(--muted);margin-top:20px">رابط التحميل موجود على موقعنا، وملف APK يُستضاف ويُحمَّل مباشرة من سيرفرات GitHub بدون فتح صفحة GitHub أو الذهاب إليها. يجب أن يكون رابط التحميل متاحًا على الموقع حتى يعمل التنزيل.</p>
       </div>
     </div>
   </section>
@@ -325,6 +328,63 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk</code></pre>
     </nav>
   </div>
 </footer>
-<script>document.getElementById('year').textContent=new Date().getFullYear();</script>
+<script>
+  (function () {
+    'use strict';
+    var links = Array.from(document.querySelectorAll('.app-download'));
+    var isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (!isAndroid) {
+      links.forEach(function (link) { link.hidden = true; });
+      ['android-download-note', 'android-download-version', 'android-download-unavailable'].forEach(function (id) {
+        var element = document.getElementById(id);
+        if (element) element.hidden = true;
+      });
+      ['unsupported-download-note', 'unsupported-download-section-note'].forEach(function (id) {
+        var element = document.getElementById(id);
+        if (element) element.hidden = false;
+      });
+      return;
+    }
+
+    function showUnavailable() {
+      links.forEach(function (link) {
+        link.hidden = true;
+        link.removeAttribute('href');
+        link.removeAttribute('download');
+        link.setAttribute('role', 'link');
+        link.setAttribute('aria-disabled', 'true');
+      });
+      ['android-download-note', 'android-download-version'].forEach(function (id) {
+        var element = document.getElementById(id);
+        if (element) element.hidden = true;
+      });
+      var message = document.getElementById('android-download-unavailable');
+      if (message) message.hidden = false;
+    }
+
+    // Fetch the manifest before handing over the download URL; never redirect to GitHub.
+    fetch('/downloads/latest.json', { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Download manifest unavailable');
+        return response.json();
+      })
+      .then(function (release) {
+        if (!release || release.platform !== 'android' ||
+            !Array.isArray(release.assets) || !release.assets.length ||
+            release.assets.some(function (asset) { return typeof asset !== 'string'; })) {
+          throw new Error('Invalid download manifest');
+        }
+        var downloadUrl = new URL('/downloads/handmotion-ai.apk', window.location.origin);
+        downloadUrl.searchParams.set('v', String(release.version || release.published_at || 'latest'));
+        links.forEach(function (link) {
+          link.href = downloadUrl.href;
+          link.setAttribute('download', 'HandMotion-AI.apk');
+          link.setAttribute('aria-label', 'تحميل تطبيق HandMotion AI للاندرويد، نسخة ' + (release.version || '1.0.0'));
+        });
+      })
+      .catch(showUnavailable);
+  }());
+</script>
 </body>
 </html>
