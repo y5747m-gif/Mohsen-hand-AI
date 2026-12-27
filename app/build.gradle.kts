@@ -28,15 +28,20 @@ android {
     // APK out of the box. Replace with your own keystore before publishing.
     signingConfigs {
         create("release") {
-            val keystoreFile = System.getenv("KEYSTORE_FILE")
+            // Note: CI sets these env vars from secrets, which are EMPTY STRINGS when
+            // the secret is not configured — so blank must be treated as "absent",
+            // otherwise we would configure a signing block pointing at file("").
+            fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+            val keystoreFile = env("KEYSTORE_FILE")
                 ?: (rootProject.file("local.properties").takeIf { it.exists() }?.let {
-                    Properties().apply { load(FileInputStream(it)) }.getProperty("KEYSTORE_FILE")
+                    Properties().apply { load(FileInputStream(it)) }
+                        .getProperty("KEYSTORE_FILE")?.takeIf { p -> p.isNotBlank() }
                 })
             if (keystoreFile != null) {
                 storeFile = file(keystoreFile)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = env("KEYSTORE_PASSWORD")
+                keyAlias = env("KEY_ALIAS")
+                keyPassword = env("KEY_PASSWORD")
             } else {
                 initWith(getByName("debug"))
             }

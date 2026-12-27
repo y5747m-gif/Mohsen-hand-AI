@@ -57,8 +57,10 @@ jobs:
             {
               echo "===== $f : error lines ====="
               grep -nE "FAILURE:|What went wrong|Execution failed|Caused by:|^e: |error:|Unresolved reference|Compilation error|Could not resolve|Failed to|FAILED|schema" "$f" | head -n 150
-              echo "===== $f : last 60 lines ====="
-              tail -n 60 "$f"
+              echo "===== $f : what went wrong context ====="
+              grep -A 25 "What went wrong" "$f" | head -n 60
+              echo "===== $f : last 40 lines ====="
+              tail -n 40 "$f"
             } >> "$OUT"
           done
           if [ -s "$OUT" ]; then
@@ -78,18 +80,20 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: handmotion-debug
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Upload release APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: handmotion-release
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Publish GitHub Release with APKs
         if: success() && github.event_name != 'pull_request'
