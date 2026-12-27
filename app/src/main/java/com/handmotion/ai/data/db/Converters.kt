@@ -23,15 +23,36 @@ class Converters {
         if (json.isNullOrBlank()) return null
         return try {
             val o = JSONObject(json)
+            val pose = o.getJSONArray("pose").toFloatArray()
+            val motion = o.getJSONArray("motion").toFloatArray()
+            val global = o.getJSONArray("global").toFloatArray()
+            // Reject samples that do not match this version's feature layout (corrupt
+            // file, or an export from a different release) instead of feeding
+            // mismatched vectors to the classifier.
+            if (!PoseLayout.matches(pose, motion, global)) return null
             GestureFeatures(
-                pose = o.getJSONArray("pose").toFloatArray(),
-                motion = o.getJSONArray("motion").toFloatArray(),
-                global = o.getJSONArray("global").toFloatArray(),
+                pose = pose,
+                motion = motion,
+                global = global,
                 energy = o.optDouble("energy", 0.0).toFloat()
             )
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Expected sizes of the three feature channels for the current algorithm. */
+    private object PoseLayout {
+        private const val SEQUENCE_FRAMES = 32
+        private const val POSE_DIMS = 64
+        private const val VELOCITY_DIMS = 3
+        private const val TRAJECTORY_DIMS = 2
+        private const val GLOBAL_DIMS = 7
+
+        fun matches(pose: FloatArray, motion: FloatArray, global: FloatArray): Boolean =
+            pose.size == POSE_DIMS * SEQUENCE_FRAMES &&
+                motion.size == (VELOCITY_DIMS + TRAJECTORY_DIMS) * SEQUENCE_FRAMES &&
+                global.size == GLOBAL_DIMS
     }
 
     @TypeConverter

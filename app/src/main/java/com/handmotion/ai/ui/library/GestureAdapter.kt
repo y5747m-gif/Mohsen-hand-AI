@@ -35,7 +35,10 @@ class GestureAdapter(
         val g = getItem(position)
         val b = holder.binding
         b.gestureName.text = g.name
-        b.gestureAction.text = if (g.actionType.isBlank()) "No action assigned" else g.actionType
+        b.gestureAction.text = if (g.actionType.isBlank() || g.actionType == "none")
+            "No action assigned"
+        else
+            com.handmotion.ai.actions.ActionType.fromId(g.actionType).label
         b.gestureMeta.text = "${g.sampleCount} samples · threshold ${"%.2f".format(g.confidenceThreshold)}"
         b.colorDot.setBackgroundColor(g.color)
         b.gestureEnabled.setOnCheckedChangeListener(null)

@@ -303,14 +303,18 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         lastClassifyAt = System.currentTimeMillis()
 
         classifierHandler?.post {
-            val t0 = System.currentTimeMillis()
-            val features = FeatureExtractor.extract(snapshot)
-            if (features == null) return@post
-            val classifier = runBlocking { gestures.classifier() }
-            val result = classifier.classify(features)
-            val elapsed = System.currentTimeMillis() - t0
-            lastLatencyMs = elapsed
-            mainHandler.post { handleResult(result, elapsed) }
+            try {
+                val t0 = System.currentTimeMillis()
+                val features = FeatureExtractor.extract(snapshot) ?: return@post
+                val classifier = runBlocking { gestures.classifier() }
+                val result = classifier.classify(features)
+                val elapsed = System.currentTimeMillis() - t0
+                lastLatencyMs = elapsed
+                mainHandler.post { handleResult(result, elapsed) }
+            } catch (t: Throwable) {
+                // An uncaught exception on this handler thread would kill the service.
+                Log.e(TAG, "Classification failed", t)
+            }
         }
     }
 

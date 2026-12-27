@@ -213,9 +213,15 @@ object FeatureExtractor {
         return out
     }
 
+    /**
+     * Dot product of two unit vectors. Sizes are compared defensively: a feature vector
+     * imported from another app version must never throw here (this runs on a handler
+     * thread inside the recognition service, where an exception would kill the process).
+     */
     private fun cosine(a: FloatArray, b: FloatArray): Float {
+        val n = minOf(a.size, b.size)
         var s = 0.0
-        for (i in a.indices) s += a[i] * b[i]
+        for (i in 0 until n) s += a[i] * b[i]
         return s.toFloat()
     }
 
