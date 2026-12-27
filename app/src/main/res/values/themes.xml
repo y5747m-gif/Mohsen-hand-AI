@@ -29,7 +29,8 @@
     </style>
 
     <style name="Widget.HandMotion.Button" parent="Widget.Material3.Button">
-        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColor">@color/on_accent</item>
+        <item name="iconTint">@color/on_accent</item>
         <item name="backgroundTint">@color/accent</item>
         <item name="cornerRadius">14dp</item>
     </style>

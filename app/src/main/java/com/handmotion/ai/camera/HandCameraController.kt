@@ -140,6 +140,7 @@ class HandCameraController(private val context: Context) {
 
     private fun bind(lifecycleOwner: LifecycleOwner, previewView: PreviewView?, attempt: Int) {
         if (!hasCameraPermission()) {
+            requested = false
             notifyError("Camera permission is required")
             return
         }
@@ -151,6 +152,7 @@ class HandCameraController(private val context: Context) {
                 future.get()
             } catch (t: Throwable) {
                 Log.e(TAG, "Camera provider unavailable", t)
+                requested = false
                 notifyError("Camera unavailable: ${t.message ?: "unknown error"}")
                 return@addListener
             }
@@ -164,6 +166,7 @@ class HandCameraController(private val context: Context) {
                         if (!isRunning && !closed) bind(lifecycleOwner, previewView, attempt + 1)
                     }, RETRY_DELAY_MS)
                 } else {
+                    requested = false
                     notifyError(
                         "Camera could not be started: ${t.message ?: "it may be used by another app"}"
                     )

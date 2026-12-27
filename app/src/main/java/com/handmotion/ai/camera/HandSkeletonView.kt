@@ -42,7 +42,7 @@ class HandSkeletonView @JvmOverloads constructor(
     private val bonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 6f
-        color = Color.parseColor("#4F8CFF")
+        color = Color.parseColor("#FFFFFF")
     }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -50,19 +50,19 @@ class HandSkeletonView @JvmOverloads constructor(
     }
     private val tipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#FFD166")
+        color = Color.parseColor("#D0D0D0")
     }
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 10f
-        color = Color.parseColor("#FF6B6B")
+        color = Color.parseColor("#BFBFBF")
         alpha = 140
     }
 
     private var landmarks: List<LandmarkPoint>? = null
     private val trail = ArrayList<PointF>()
     private var showTrail = true
-    private var accent = Color.parseColor("#4F8CFF")
+    private var accent = Color.parseColor("#FFFFFF")
 
     /**
      * Aspect ratio (width / height) of the analysed frame. The camera analyses 640×480

@@ -111,11 +111,13 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
     private fun startCamera() {
         if (_binding == null) return
-        if (camera?.isRunning == true) return
-        val controller = HandCameraController(requireContext())
-        controller.mirror = true
-        controller.listener = this
-        camera = controller
+        // One controller per view: reusing it keeps start() idempotent across
+        // onViewCreated / onResume / permission-callback without rebinding races.
+        val controller = camera ?: HandCameraController(requireContext()).also {
+            it.mirror = true
+            it.listener = this
+            camera = it
+        }
         controller.start(viewLifecycleOwner, binding.preview)
     }
 

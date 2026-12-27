@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#FF4F8CFF</color>
-    <color name="accent_dark">#FF2F6BE0</color>
-    <color name="accent_purple">#FF9C6BFF</color>
-    <color name="bg">#FF0E1116</color>
-    <color name="surface">#FF171B22</color>
-    <color name="surface_alt">#FF1F242D</color>
-    <color name="text_primary">#FFF2F5F9</color>
-    <color name="text_secondary">#FF9AA4B2</color>
+    <!-- Black & white palette -->
+    <color name="accent">#FFFFFFFF</color>
+    <color name="accent_dark">#FFD6D6D6</color>
+    <color name="accent_purple">#FFBFBFBF</color>
+
+    <color name="bg">#FF0A0A0A</color>
+    <color name="surface">#FF151515</color>
+    <color name="surface_alt">#FF1E1E1E</color>
+
+    <color name="text_primary">#FFFFFFFF</color>
+    <color name="text_secondary">#FF9A9A9A</color>
+
+    <!-- Semantic status colours (kept for pass/fail feedback) -->
     <color name="success">#FF4ADE80</color>
     <color name="danger">#FFFF6B6B</color>
     <color name="warning">#FFFFD166</color>
-    <color name="ic_launcher_background">#FF0E1116</color>
+
+    <!-- Text drawn on top of a white (accent) surface, e.g. primary buttons / FAB -->
+    <color name="on_accent">#FF0A0A0A</color>
+
+    <color name="ic_launcher_background">#FF0A0A0A</color>
 </resources>

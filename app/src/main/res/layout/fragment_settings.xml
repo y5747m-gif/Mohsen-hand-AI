@@ -254,7 +254,7 @@
                     android:layout_height="46dp"
                     android:text="@string/quick_title"
                     app:icon="@drawable/ic_hand"
-                    app:iconTint="@color/text_primary" />
+                    app:iconTint="@color/on_accent" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/export_all"
                     style="@style/Widget.HandMotion.Button.Outlined"
