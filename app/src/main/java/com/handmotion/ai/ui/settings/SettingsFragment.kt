@@ -13,6 +13,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
 import com.handmotion.ai.R
 import com.handmotion.ai.data.SettingsRepository
 import com.handmotion.ai.databinding.FragmentSettingsBinding
@@ -92,6 +93,10 @@ class SettingsFragment : Fragment() {
             viewLifecycleOwner.lifecycleScope.launch { vm.settings.setShowFeedback(checked) }
         }
 
+        binding.openQuick.setOnClickListener {
+            findNavController().navigate(R.id.quickGesturesFragment)
+        }
+
         binding.exportAll.setOnClickListener { activity.pickExportFile("handmotion-library.json") }
         binding.importAll.setOnClickListener { activity.pickImportFile() }
 
@@ -122,6 +127,29 @@ class SettingsFragment : Fragment() {
                 launch {
                     RecognitionBus.state.collect { state ->
                         binding.serviceSwitch.isChecked = state.serviceRunning
+                        binding.diagCamera.text = when {
+                            !state.serviceRunning -> getString(R.string.settings_diagnostics_idle)
+                            !state.cameraActive -> getString(R.string.settings_diagnostics_no_camera)
+                            else -> getString(
+                                R.string.settings_diagnostics_fmt,
+                                if (state.handPresent) "hand detected" else "no hand",
+                                if (state.detectorDelegate.isBlank()) "-" else state.detectorDelegate,
+                                state.cameraFps.toInt(),
+                                if (state.detectedPose.isBlank() || state.detectedPose == "none")
+                                    "-" else state.detectedPoseLabel,
+                                (state.poseConfidence * 100).toInt()
+                            )
+                        }
+                        if (state.errorMessage.isNotBlank()) {
+                            binding.diagCamera.text = state.errorMessage
+                        }
+                    }
+                }
+                launch {
+                    vm.settings.quickAssignments.collect { map ->
+                        val enabled = map.values.count { it.enabled && it.hasAction }
+                        binding.diagQuick.text =
+                            getString(R.string.settings_quick_status_fmt, enabled, map.size)
                     }
                 }
                 launch {

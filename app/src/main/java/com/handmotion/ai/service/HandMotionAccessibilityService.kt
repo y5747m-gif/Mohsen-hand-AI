@@ -1,10 +1,17 @@
 package com.handmotion.ai.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.content.ContentValues
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Build
+import android.provider.MediaStore
+import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import com.handmotion.ai.actions.AccessibilityAction
 
@@ -19,12 +26,16 @@ import com.handmotion.ai.actions.AccessibilityAction
 class HandMotionAccessibilityService : AccessibilityService() {
 
     companion object {
+        private const val TAG = "HandMotionA11y"
         const val GLOBAL_ACTION_BACK = 1
         const val GLOBAL_ACTION_HOME = 2
         const val GLOBAL_ACTION_RECENTS = 3
         const val GLOBAL_ACTION_NOTIFICATIONS = 4
         const val GLOBAL_ACTION_QUICK_SETTINGS = 5
         const val GLOBAL_ACTION_LOCK_SCREEN = 8
+
+        /** AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT (added in Android 12). */
+        const val GLOBAL_ACTION_TAKE_SCREENSHOT = 9
 
         /** Custom actions used for the scroll shortcuts (not part of the framework). */
         const val GLOBAL_ACTION_SCROLL_UP = 100
@@ -41,12 +52,16 @@ class HandMotionAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        serviceInfo = AccessibilityServiceInfo().apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = 0
-            notificationTimeout = 50
-        }
+        // Mutate the info the system parsed from accessibility_service_config.xml
+        // instead of replacing it: a brand-new AccessibilityServiceInfo drops the
+        // capabilities declared in the XML (canPerformGestures for the synthetic swipes,
+        // canTakeScreenshot for screenshots), because capabilities are not writable at
+        // runtime. Only the dynamically configurable properties are touched here.
+        val info = serviceInfo ?: AccessibilityServiceInfo()
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+        info.notificationTimeout = 50
+        serviceInfo = info
     }
 
     override fun onDestroy() {
@@ -64,6 +79,79 @@ class HandMotionAccessibilityService : AccessibilityService() {
         GLOBAL_ACTION_SCROLL_LEFT -> swipe(0.75f, 0.5f, 0.3f, 0.5f)
         GLOBAL_ACTION_SCROLL_RIGHT -> swipe(0.3f, 0.5f, 0.75f, 0.5f)
         else -> super.performGlobalAction(action)
+    }
+
+    /**
+     * Takes a screenshot.
+     *
+     * * Android 12+ uses the framework's own screenshot global action, which behaves
+     *   exactly like the system shortcut.
+     * * Android 11 uses `AccessibilityService.takeScreenshot` (the capability is declared
+     *   in accessibility_service_config.xml) and saves the PNG to
+     *   `Pictures/HandMotion`.
+     *
+     * Returns false when the platform is too old or the request is refused.
+     */
+    fun takeScreenshot(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return try {
+                performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Screenshot global action failed", t)
+                false
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return takeScreenshotApi30()
+        }
+        return false
+    }
+
+    private fun takeScreenshotApi30(): Boolean = try {
+        takeScreenshot(
+            Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : TakeScreenshotCallback {
+                override fun onSuccess(result: ScreenshotResult) {
+                    saveScreenshot(result)
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    Log.w(TAG, "Screenshot refused by the system: $errorCode")
+                }
+            }
+        )
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "Screenshot request failed", t)
+        false
+    }
+
+    /** Writes a framework screenshot into Pictures/HandMotion (no storage permission). */
+    private fun saveScreenshot(result: ScreenshotResult) {
+        try {
+            val buffer = result.hardwareBuffer
+            val bitmap = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                ?.copy(Bitmap.Config.ARGB_8888, false)
+            buffer.close()
+            if (bitmap == null) return
+            val values = ContentValues().apply {
+                put(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    "HandMotion_" + System.currentTimeMillis() + ".png"
+                )
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HandMotion")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return
+            contentResolver.openOutputStream(uri)?.use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bitmap.recycle()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Cannot save the screenshot", t)
+        }
     }
 
     /** Executes a named accessibility action (tap, long press, copy, ...). */

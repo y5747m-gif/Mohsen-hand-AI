@@ -24,6 +24,38 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
    * Accessibility service — grant to enable Back / Home / Recents / scroll / tap
    * Modify system settings — grant to enable brightness actions
 
+### A2. Camera sanity (this is the first thing to check)
+
+1. Open **Studio**: the preview must show the camera (mirrored), the **status line**
+   under it must read something like `Camera: front · GPU delegate · 14 fps`, and the
+   **pose chip** at the bottom of the preview must say "No hand in view" until you raise
+   your hand.
+2. Raise an open palm: the 21-landmark skeleton must sit **on your hand** (not mirrored
+   upside down, not offset), and the chip must read `🖐 Open palm · xx%`.
+3. Make a fist: chip → `✊ Closed fist`. Peace sign → `✌ Peace sign`. Thumbs up →
+   `👍 Thumbs up`.
+4. Cover the lens / take your hand out: the chip returns to "No hand in view" within a
+   second and the skeleton disappears.
+5. Tap **Record** with the hand out of frame: you must get "No hand detected" instead of
+   a silent no-op.
+6. Enable the background service (Library switch), then open **Studio** again: the
+   service must release the camera (Settings → Camera diagnostics shows the camera
+   released) and the studio preview must work. Go back: diagnostics show the camera
+   active again.
+
+### A3. Quick gestures and screenshots
+
+1. **Library → Quick gestures**. Enable the switch, press **Start recognition**.
+2. Hold an open palm for ~0.5 s: the live line shows the pose; if you assigned an action
+   to *Open palm* it fires once (not repeatedly while held).
+3. Perform **open palm → close fist**: with the default settings this takes a screenshot
+   (Android 12+, with the accessibility service enabled). The overlay shows
+   `✋→✊ Open palm → close fist → Take screenshot`.
+4. Repeat: a second screenshot requires reopening the hand first.
+5. Tap a quick gesture row (e.g. *Thumbs up*) → assign **Flashlight on / off** → Save.
+   A thumbs up must toggle the torch once per hold.
+6. Turn **Enable quick gestures** off: nothing fires, the recorded gestures still do.
+
 ### B. Gesture Studio
 
 1. Go to **Studio**, enter a name, e.g. "My wave".
@@ -88,17 +120,23 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Performance expectations
 
 * Feature extraction + classification: a few milliseconds on a mid-range phone.
-* Camera analysis at 640×480 with the GPU delegate, ~30 fps.
+* Camera analysis at 640×480, every second camera frame (~15 fps) — enough for
+  recognition and much lighter on the battery.
 * Recognition service keeps a 75-frame buffer (≈ 2.5 s) in memory.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Skeleton does not appear | Camera permission missing; hand too far; bright backlight |
+| Skeleton does not appear | Camera permission missing; hand too far; bright backlight; check the status line — if it says *CPU delegate* the GPU fallback kicked in (slower but working) |
+| Preview is black but the status line says the camera runs | another app holds the camera; close it, or stop and restart recognition |
+| Status line says "camera released" | a screen owns the camera on purpose — close the Studio/Lab and the service takes it back |
 | "No match yet" in the preview | Fewer than 3 samples, or the live gesture differs from the recordings |
 | Gesture fires repeatedly | Lower the confidence threshold in the gesture's action screen, or record more consistent samples |
 | Back/Home/scroll does nothing | Enable the HandMotion accessibility service |
 | Brightness does nothing | Grant "Modify system settings" |
 | No floating feedback | Grant "Display over other apps" |
 | Service stops when the app is swiped away | Disable battery optimisation for HandMotion AI |
+| Screenshot action does nothing | Android 12+ and the HandMotion accessibility service enabled (Settings → Accessibility) |
+| A quick gesture never fires | Hold the pose a little longer (Settings → hold time also applies), and check the live pose chip reads that pose |
+| A quick gesture fires twice | It fires once per hold by design — fully release the pose (open the hand or drop it out of frame) between repetitions |

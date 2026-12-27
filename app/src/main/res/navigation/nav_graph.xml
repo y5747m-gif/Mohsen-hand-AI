@@ -22,7 +22,16 @@
             android:name="gestureId"
             app:argType="long"
             android:defaultValue="0L" />
+        <argument
+            android:name="quickKey"
+            app:argType="string"
+            android:defaultValue="" />
     </fragment>
+
+    <fragment
+        android:id="@+id/quickGesturesFragment"
+        android:name="com.handmotion.ai.ui.quick.QuickGesturesFragment"
+        android:label="@string/quick_title" />
 
     <fragment
         android:id="@+id/sequencesFragment"

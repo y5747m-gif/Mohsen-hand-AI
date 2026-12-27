@@ -27,6 +27,7 @@ directory (`outputDirectory: "website"`), so pushes to `main` deploy automatical
 |---|---|
 | **1. Gesture Recording Studio** — live camera + real-time 21-landmark skeleton, record 3–5 samples, per-sample analysis (frames, duration, speed, path, energy, direction), personalized classifier configuration, live recognition preview, save | `ui/studio/StudioFragment.kt` |
 | **2. Gesture-to-Action Programming** — launch app, play/pause/next/previous, volume, mute, brightness, take photo, Home/Back/Recents/Notifications/Quick Settings, scroll in four directions, open settings, accessibility actions, user-defined action sequences | `actions/ActionExecutor.kt`, `ui/action/ActionAssignmentFragment.kt` |
+| **2b. Built-in Quick Gestures** — open palm, closed fist, peace, three fingers, thumbs up, point, pinch recognised geometrically with no recording, plus the **open palm → close fist** combo bound to **Take screenshot**; each one is enabled and assigned independently | `ml/PoseRecognizer.kt`, `service/QuickPoseEngine.kt`, `ui/quick/` |
 | **3. Gesture Sequences** — chain gestures in order, configurable max gap, required hand, per-step confidence, repetition count, cancellation gesture | `actions/SequenceEngine.kt`, `ui/sequences/` |
 | **4. Personal Gesture Library** — name, recorded samples + extracted features, classifier configuration, assigned action, sample count, confidence threshold, creation date, enabled/disabled; edit, duplicate, export, import, delete | `data/`, `ui/library/` |
 | **5. Gesture Testing Lab** — expected vs detected, accuracy over live test trials, false detections, latency, pass/fail, plus an honest leave-one-out check on the stored samples | `ui/lab/TestingLabFragment.kt` |
@@ -37,7 +38,9 @@ directory (`outputDirectory: "website"`), so pushes to `main` deploy automatical
 ## Recognition pipeline
 
 ```
-camera frame ─▶ MediaPipe Hand Landmarker (21 landmarks, GPU, offline)
+camera frame ─▶ MediaPipe Hand Landmarker (21 landmarks, GPU → CPU fallback, offline)
+             ├─▶ built-in pose recogniser (finger geometry)  ─▶ held pose / open→fist combo ─▶ action
+
              ─▶ feature extraction: canonical pose (rotation/scale/translation invariant)
                 + smoothed wrist velocity & trajectory + global stats
              ─▶ 3-channel weighted similarity against the user's recorded templates
@@ -52,6 +55,65 @@ immediately, with no training pass and no network.
 
 Design details and validation results: [`docs/ACCURACY.md`](docs/ACCURACY.md).
 Architecture and data model: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+### Built-in quick gestures
+
+Recording your own gesture is the point of the app, but it is not the only way to get
+started. Seven hand poses are recognised **geometrically** — no recording, no training,
+no database entry — from the 21 landmarks alone:
+
+| Pose | Recognised by |
+|---|---|
+| Open palm | all five fingers extended |
+| Closed fist | the four long fingers curled |
+| Peace / V | index + middle extended, ring + pinky curled |
+| Three fingers | index, middle, ring extended |
+| Thumbs up | closed hand with the thumb pointing up |
+| Point up | only the index extended |
+| Pinch / OK | thumb tip on the index tip, other fingers extended |
+
+Plus one combo: **open palm → close fist** within two seconds. That combo ships bound to
+the new **Take screenshot** action, so the fastest possible demo of the app is: open your
+hand, close it, get a screenshot.
+
+Each pose is armed or disarmed individually and can be bound to any action (screenshot,
+flashlight, media, an app, Home/Back, scrolling, a custom sequence…), exactly like a
+recorded gesture. Recognition runs in the same foreground service and the same camera
+pipeline as everything else.
+
+* Screenshots use the Android 12+ accessibility global action, so the HandMotion
+  accessibility service must be enabled; on older releases the app says so instead of
+  silently failing.
+* A pose must be held briefly (450 ms by default) and fires **once per hold** — release
+  it before it can fire again.
+* Geometry, not templates: the same thresholds work for a large hand close to the lens
+  and a small one far away. `tools/validate_poses.py` mirrors the Kotlin recogniser and
+  checks 35/35 synthetic poses across rotation, scale and position, plus 174/175 under
+  1.2% landmark noise.
+
+---
+
+## When the camera does not see your hand
+
+Hand tracking fails for a handful of well-known reasons, and each one is handled
+explicitly instead of leaving a black preview:
+
+| Problem | What the app does |
+|---|---|
+| The device cannot create MediaPipe's **GPU** delegate | retries automatically with the **CPU** delegate; the delegate in use is shown in the Studio and in Settings |
+| The camera is **busy** (another app, or the recognition service while a screen is open) | the service releases the camera to the Studio / Testing Lab and takes it back afterwards; a busy camera is retried 3× before an error is shown |
+| A **frame timestamp** repeats or goes backwards | MediaPipe silently stops producing results — timestamps are converted to ms and forced strictly increasing |
+| The detector **errors repeatedly** at runtime | it is rebuilt on the CPU delegate after 8 consecutive errors |
+| No **front camera** | falls back to the back camera |
+| **Camera permission** missing | reported up front instead of a `SecurityException` |
+| The **skeleton is drawn upside down / offset** from the preview | landmarks are mapped with the same FILL_CENTER transform as the `PreviewView`, with no vertical flip |
+| A screen is reopened and the camera stays black | the controller owns its executor and threads, so it can be created and destroyed with the screen |
+| Detection thresholds too strict at arm's length | lowered to 0.4 for detection, presence and tracking |
+
+Both the Studio and the Testing Lab show a **live pose chip** (e.g. "✊ Closed fist · 87%")
+and a status line ("Camera: front · GPU delegate · 14 fps"), so it is obvious whether the
+camera sees the hand at all. Settings → *Camera diagnostics* shows the same information
+for the background service.
 
 ---
 
@@ -91,12 +153,15 @@ Full instructions, signing setup and the physical-device test checklist:
 app/src/main/
   assets/hand_landmarker.task          official MediaPipe hand landmarker (offline)
   java/com/handmotion/ai/
-    ml/          landmark model, feature extractor, template classifier, detector
+    ml/          landmark model, feature extractor, template classifier, detector,
+                 geometric pose recogniser (built-in quick gestures)
     data/        Room entities/DAOs, repositories, DataStore settings
     actions/     action types, action executor, gesture-sequence engine
-    camera/      CameraX controller, 21-landmark skeleton overlay
+    camera/      CameraX controller (delegate fallback, retries, camera sharing),
+                 21-landmark skeleton overlay
     service/     foreground recognition service, accessibility service, overlay, boot
-    ui/          Library, Studio, Action assignment, Sequences, Testing Lab, Settings
+    ui/          Library, Studio, Quick gestures, Action assignment, Sequences,
+                 Testing Lab, Settings
   res/           layouts, navigation, themes, vector icons, adaptive launcher icon
 website/          landing page served by Vercel (index.html, 404.html, favicon.svg)
 vercel.json       Vercel config: static output from website/, no build step

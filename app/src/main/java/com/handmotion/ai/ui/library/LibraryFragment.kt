@@ -49,6 +49,10 @@ class LibraryFragment : Fragment(), GestureAdapter.Listener {
             findNavController().navigate(R.id.studioFragment)
         }
 
+        binding.quickCard.setOnClickListener {
+            findNavController().navigate(R.id.quickGesturesFragment)
+        }
+
         binding.serviceSwitch.setOnCheckedChangeListener { btn, checked ->
             if (!btn.isPressed) return@setOnCheckedChangeListener
             viewLifecycleOwner.lifecycleScope.launch {
@@ -65,6 +69,15 @@ class LibraryFragment : Fragment(), GestureAdapter.Listener {
                         adapter.submitList(list)
                         binding.emptyView.visibility =
                             if (list.isEmpty()) View.VISIBLE else View.GONE
+                    }
+                }
+                launch {
+                    vm.settings.quickAssignments.collect { map ->
+                        val enabled = map.values.count { it.enabled && it.hasAction }
+                        binding.quickSummary.text = if (enabled == 0)
+                            getString(R.string.library_quick_subtitle)
+                        else
+                            getString(R.string.library_quick_enabled_fmt, enabled)
                     }
                 }
                 launch {

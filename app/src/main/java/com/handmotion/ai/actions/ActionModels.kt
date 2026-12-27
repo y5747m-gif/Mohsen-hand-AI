@@ -22,6 +22,8 @@ enum class ActionType(val id: String, val label: String, val category: Category)
     OPEN_SETTINGS("open_settings", "Open settings", Category.SYSTEM),
     OPEN_APP_SETTINGS("open_app_settings", "Open app settings", Category.SYSTEM),
     TAKE_PHOTO("take_photo", "Take photo", Category.CAMERA),
+    TAKE_SCREENSHOT("take_screenshot", "Take screenshot", Category.CAMERA),
+    TOGGLE_FLASHLIGHT("toggle_flashlight", "Flashlight on / off", Category.CAMERA),
     NAV_HOME("nav_home", "Home", Category.NAVIGATION),
     NAV_BACK("nav_back", "Back", Category.NAVIGATION),
     NAV_RECENTS("nav_recents", "Recents", Category.NAVIGATION),

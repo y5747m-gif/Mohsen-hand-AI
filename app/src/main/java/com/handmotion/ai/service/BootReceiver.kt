@@ -3,6 +3,7 @@ package com.handmotion.ai.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.handmotion.ai.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,10 @@ import kotlinx.coroutines.launch
  */
 class BootReceiver : BroadcastReceiver() {
 
+    private companion object {
+        const val TAG = "BootReceiver"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val appContext = context.applicationContext
@@ -25,10 +30,14 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val settings = SettingsRepository(appContext)
                 if (settings.serviceEnabled.first()) {
+                    // Android 12+ may refuse a camera foreground service from the
+                    // background (right after boot). Never let that crash the app.
                     ContextCompat.startForegroundService(
                         appContext, Intent(appContext, RecognitionService::class.java)
                     )
                 }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Could not restart recognition after boot", t)
             } finally {
                 pending.finish()
             }

@@ -33,6 +33,9 @@ class SettingsRepository(private val context: Context) {
         val SHOW_FEEDBACK = booleanPreferencesKey("show_feedback")
         val FEEDBACK_DURATION = intPreferencesKey("feedback_duration")
         val FIRST_RUN = booleanPreferencesKey("first_run")
+        val QUICK_ENABLED = booleanPreferencesKey("quick_enabled")
+        val QUICK_HOLD_MS = longPreferencesKey("quick_hold_ms")
+        val QUICK_JSON = stringPreferencesKey("quick_assignments")
     }
 
     val serviceEnabled: Flow<Boolean> =
@@ -49,6 +52,42 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.data.map { it[Keys.FEEDBACK_DURATION] ?: 4 }
     val firstRun: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.FIRST_RUN] ?: true }
+
+    /** Built-in quick gestures (open palm, fist, ...) are enabled out of the box. */
+    val quickGesturesEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.QUICK_ENABLED] ?: true }
+
+    /** How long a built-in pose must be held before it fires. */
+    val quickHoldMs: Flow<Long> =
+        context.dataStore.data.map { it[Keys.QUICK_HOLD_MS] ?: 450L }
+
+    /** key (pose id) -> assigned action, always overlaid on the built-in defaults. */
+    val quickAssignments: Flow<Map<String, QuickAssignment>> =
+        context.dataStore.data.map { QuickGestureConfig.parse(it[Keys.QUICK_JSON]) }
+
+    suspend fun setQuickGesturesEnabled(v: Boolean) =
+        context.dataStore.edit { it[Keys.QUICK_ENABLED] = v }
+
+    suspend fun setQuickHoldMs(v: Long) = context.dataStore.edit { it[Keys.QUICK_HOLD_MS] = v }
+
+    /** Assigns an action to a built-in quick gesture and enables it. */
+    suspend fun setQuickAssignment(key: String, actionType: String, payload: String) {
+        context.dataStore.edit { prefs ->
+            val map = QuickGestureConfig.parse(prefs[Keys.QUICK_JSON]).toMutableMap()
+            map[key] = QuickAssignment(actionType = actionType, payload = payload, enabled = true)
+            prefs[Keys.QUICK_JSON] = QuickGestureConfig.encode(map)
+        }
+    }
+
+    /** Turns a single built-in quick gesture on or off, keeping its assigned action. */
+    suspend fun setQuickEntryEnabled(key: String, enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            val map = QuickGestureConfig.parse(prefs[Keys.QUICK_JSON]).toMutableMap()
+            val current = map[key] ?: QuickGestureConfig.parse(null)[key] ?: QuickAssignment()
+            map[key] = current.copy(enabled = enabled)
+            prefs[Keys.QUICK_JSON] = QuickGestureConfig.encode(map)
+        }
+    }
 
     suspend fun setServiceEnabled(v: Boolean) = context.dataStore.edit { it[Keys.SERVICE_ENABLED] = v }
     suspend fun setMirrorPreview(v: Boolean) = context.dataStore.edit { it[Keys.MIRROR_PREVIEW] = v }
