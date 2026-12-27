@@ -119,6 +119,7 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
 
     private var lastClassifyAt = 0L
     private var lastLibraryReload = 0L
+    private var lastCameraAttemptAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -191,6 +192,12 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
             RecognitionBus.update { it.copy(cameraActive = false) }
             return
         }
+        // Do not spin on a permanently failing camera (busy device, policy): try at
+        // most once every few seconds.
+        val now = System.currentTimeMillis()
+        if (lastCameraAttemptAt != 0L && now - lastCameraAttemptAt < CAMERA_RETRY_MS) return
+        lastCameraAttemptAt = now
+
         val controller = HandCameraController(this)
         controller.mirror = true
         controller.listener = this
@@ -204,6 +211,7 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
     private fun stopCamera() {
         camera?.stop()
         camera = null
+        lastCameraAttemptAt = 0L
         quickEngine.reset()
         RecognitionBus.update { it.copy(cameraActive = false, handPresent = false) }
     }
@@ -536,6 +544,9 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         const val CLASSIFY_INTERVAL_MS = 250L
         const val SEQUENCE_GRACE_MS = 900L
         const val LIBRARY_RELOAD_MS = 5000L
+
+        /** Minimum delay between camera start attempts while the service runs. */
+        const val CAMERA_RETRY_MS = 3000L
 
         /** Colour used by the feedback overlay for built-in quick gestures. */
         const val QUICK_GESTURE_COLOR = 0xFF9C6BFF.toInt()

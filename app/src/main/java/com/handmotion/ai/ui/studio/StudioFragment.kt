@@ -348,6 +348,7 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     private suspend fun refreshEditState() {
         if (editGestureId <= 0) return
         val g = vm.gestures.observeGestures().first().firstOrNull { it.id == editGestureId } ?: return
+        if (_binding == null) return
         binding.gestureName.setText(g.name)
         editSampleOffset = g.sampleCount
         updateSampleCount()

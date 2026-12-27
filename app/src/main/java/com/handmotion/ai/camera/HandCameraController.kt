@@ -365,6 +365,19 @@ class HandCameraController(private val context: Context) {
     private fun notifyError(message: String) {
         isRunning = false
         requested = false
+        // Release everything the failed attempt allocated: a caller that retries later
+        // must not leak a handler thread + landmarker per attempt.
+        detector?.close()
+        detector = null
+        analysisThread?.quitSafely()
+        analysisThread = null
+        analysisHandler = null
+        try {
+            analysisExecutor?.shutdown()
+        } catch (t: Throwable) {
+            Log.w(TAG, "executor shutdown failed", t)
+        }
+        analysisExecutor = null
         mainHandler.post {
             listener?.onStatus(
                 CameraStatus(

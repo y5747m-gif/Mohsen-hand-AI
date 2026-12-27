@@ -117,18 +117,7 @@ class ActionAssignmentFragment : Fragment() {
         binding.thresholdSlider.value = g.confidenceThreshold.coerceIn(0.5f, 0.99f)
         binding.thresholdValue.text = "Threshold ${"%.2f".format(g.confidenceThreshold)}"
         if (g.actionType.isNotBlank()) {
-            selectedAction = ActionType.fromId(g.actionType)
-            selectedCategory = selectedAction.category
-            binding.categorySpinner.setSelection(categories.indexOf(selectedCategory))
-            rebuildActionSpinner()
-            val actions = actionsFor(selectedCategory)
-            val idx = actions.indexOf(selectedAction)
-            if (idx >= 0) binding.actionSpinner.setSelection(idx)
-            onActionChanged()
-            ActionStep.listFromJson(g.actionPayload).let {
-                actionSteps.clear(); actionSteps.addAll(it)
-                binding.actionStepList.adapter?.notifyDataSetChanged()
-            }
+            applyExistingAction(g.actionType, g.actionPayload)
         }
     }
 
@@ -149,21 +138,53 @@ class ActionAssignmentFragment : Fragment() {
         applyExistingAction(assignment.actionType, assignment.payload)
     }
 
-    /** Restores the category/spinner/payload of an action that is already assigned. */
+    /**
+     * Restores the category, the action and its payload of an action that is already
+     * assigned. The wanted action is captured *before* the spinners are rebuilt,
+     * because rebuilding them selects their first entry.
+     */
     private fun applyExistingAction(actionType: String, payload: String) {
         if (actionType.isBlank()) return
-        selectedAction = ActionType.fromId(actionType)
-        selectedCategory = selectedAction.category
-        binding.categorySpinner.setSelection(categories.indexOf(selectedCategory))
+        val wanted = ActionType.fromId(actionType)
+        if (wanted == ActionType.NONE) return
+        selectedCategory = wanted.category
+        selectedAction = wanted
+
+        val categoryIndex = categories.indexOf(selectedCategory)
+        if (categoryIndex >= 0) binding.categorySpinner.setSelection(categoryIndex)
         rebuildActionSpinner()
+
         val actions = actionsFor(selectedCategory)
-        val idx = actions.indexOf(selectedAction)
-        if (idx >= 0) binding.actionSpinner.setSelection(idx)
-        onActionChanged()
-        ActionStep.listFromJson(payload).let {
-            actionSteps.clear(); actionSteps.addAll(it)
-            binding.actionStepList.adapter?.notifyDataSetChanged()
+        val index = actions.indexOf(wanted)
+        if (index >= 0) {
+            binding.actionSpinner.setSelection(index)
+            selectedAction = wanted
         }
+
+        when (wanted) {
+            ActionType.LAUNCH_APP -> {
+                if (payload.isNotBlank()) {
+                    selectedAppPackage = payload
+                    binding.appSearch.setText(payload)
+                }
+            }
+            ActionType.ACCESSIBILITY_ACTION -> {
+                val action = AccessibilityAction.fromId(payload)
+                if (action != null) {
+                    selectedAccessibility = action
+                    val a11yIndex = AccessibilityAction.entries.indexOf(action)
+                    if (a11yIndex >= 0) binding.accessibilitySpinner.setSelection(a11yIndex)
+                }
+            }
+            ActionType.ACTION_SEQUENCE -> {
+                val steps = ActionStep.listFromJson(payload)
+                actionSteps.clear()
+                actionSteps.addAll(steps)
+                binding.actionStepList.adapter?.notifyDataSetChanged()
+            }
+            else -> Unit
+        }
+        onActionChanged()
     }
 
     private fun actionsFor(category: ActionType.Category): List<ActionType> =
