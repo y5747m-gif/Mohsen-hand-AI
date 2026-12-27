@@ -1,9 +1,9 @@
 {
   "platform": "android",
-  "version": "1.1.0",
-  "build": 2,
+  "version": "1.2.0",
+  "build": 3,
   "minimum_android": 8,
   "assets": ["app-release.apk"],
   "filename": "HandMotion-AI.apk",
-  "published_at": "2026-12-27T11:40:00Z"
+  "published_at": "2026-12-27T12:10:00Z"
 }

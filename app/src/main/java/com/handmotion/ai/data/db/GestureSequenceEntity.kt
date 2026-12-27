@@ -31,5 +31,5 @@ data class GestureSequenceEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = 0,
     val enabled: Boolean = true,
-    val color: Int = 0xFF9C6BFF.toInt()
+    val color: Int = 0xFFD6D6D6.toInt()
 )

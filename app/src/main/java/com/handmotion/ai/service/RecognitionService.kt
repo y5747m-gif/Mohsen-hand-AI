@@ -553,7 +553,7 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         const val CAMERA_RETRY_MS = 3000L
 
         /** Colour used by the feedback overlay for built-in quick gestures. */
-        const val QUICK_GESTURE_COLOR = 0xFF9C6BFF.toInt()
+        const val QUICK_GESTURE_COLOR = 0xFFFFFFFF.toInt()
 
         fun start(context: Context) {
             val intent = Intent(context, RecognitionService::class.java)

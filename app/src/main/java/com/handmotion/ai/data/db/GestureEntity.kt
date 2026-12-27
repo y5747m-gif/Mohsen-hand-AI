@@ -28,5 +28,5 @@ data class GestureEntity(
     val updatedAt: Long = 0,
     val enabled: Boolean = true,
     /** Accent color used in the library UI. */
-    val color: Int = 0xFF4F8CFF.toInt()
+    val color: Int = 0xFFFFFFFF.toInt()
 )

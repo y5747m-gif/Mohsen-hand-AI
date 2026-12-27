@@ -101,6 +101,7 @@ class HandCameraController(private val context: Context) {
 
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
+    private var previewUseCase: Preview? = null
     private var detector: HandLandmarkDetector? = null
     private var analysisThread: HandlerThread? = null
     private var analysisHandler: Handler? = null
@@ -206,6 +207,7 @@ class HandCameraController(private val context: Context) {
             }
 
         val useCases = ArrayList<UseCase>(2)
+        var newPreview: Preview? = null
         if (previewView != null) {
             val preview = Preview.Builder()
                 .setResolutionSelector(resolutionSelector)
@@ -215,13 +217,24 @@ class HandCameraController(private val context: Context) {
             previewView.scaleX = if (mirror) -1f else 1f
             preview.setSurfaceProvider(previewView.surfaceProvider)
             useCases.add(preview)
+            newPreview = preview
         }
         useCases.add(analysisUseCase)
 
         val selector = chooseCameraSelector(cameraProvider)
             ?: throw IllegalStateException("No camera found on this device")
 
-        cameraProvider.unbindAll()
+        // Rebind only OUR previous use cases if a retry re-enters here — never
+        // unbindAll(), which would tear down the recognition service's session
+        // while the UI binds (and vice versa) and make the two fight forever.
+        val previous = listOfNotNull(analysis, previewUseCase)
+        if (previous.isNotEmpty()) {
+            try {
+                cameraProvider.unbind(*previous.toTypedArray())
+            } catch (t: Throwable) {
+                Log.w(TAG, "unbind of previous use cases failed", t)
+            }
+        }
         cameraProvider.bindToLifecycle(
             lifecycleOwner,
             selector,
@@ -229,6 +242,7 @@ class HandCameraController(private val context: Context) {
         )
 
         analysis = analysisUseCase
+        previewUseCase = newPreview
         isRunning = true
         frameCounter = 0
         fpsFrames = 0
@@ -290,11 +304,19 @@ class HandCameraController(private val context: Context) {
         } catch (t: Throwable) {
             Log.w(TAG, "clearAnalyzer failed", t)
         }
+        // Unbind ONLY this controller's use cases. unbindAll() here was the root of
+        // the camera tug-of-war: when the background service released the camera for
+        // a foreground screen, it also unbound the screen's brand-new session (and
+        // the other way around), leaving the preview black on every device.
+        val ownUseCases = listOfNotNull(analysis, previewUseCase)
         analysis = null
-        try {
-            provider?.unbindAll()
-        } catch (t: Throwable) {
-            Log.w(TAG, "unbind failed", t)
+        previewUseCase = null
+        if (ownUseCases.isNotEmpty()) {
+            try {
+                provider?.unbind(*ownUseCases.toTypedArray())
+            } catch (t: Throwable) {
+                Log.w(TAG, "unbind failed", t)
+            }
         }
         provider = null
         detector?.close()
