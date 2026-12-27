@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -19,18 +18,23 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.handmotion.ai.R
 import com.handmotion.ai.actions.ActionExecutor
-import com.handmotion.ai.actions.ActionStep
 import com.handmotion.ai.actions.ActionType
 import com.handmotion.ai.actions.SequenceEngine
 import com.handmotion.ai.actions.SequenceStep
+import com.handmotion.ai.camera.CameraCoordinator
 import com.handmotion.ai.camera.HandCameraController
 import com.handmotion.ai.data.GestureRepository
-import com.handmotion.ai.data.SettingsRepository
+import com.handmotion.ai.data.QuickAssignment
+import com.handmotion.ai.data.QuickGesture
+import com.handmotion.ai.data.QuickGestures
 import com.handmotion.ai.data.SequenceRepository
+import com.handmotion.ai.data.SettingsRepository
 import com.handmotion.ai.data.db.GestureEntity
 import com.handmotion.ai.data.db.GestureSequenceEntity
 import com.handmotion.ai.ml.FeatureExtractor
 import com.handmotion.ai.ml.HandFrame
+import com.handmotion.ai.ml.HandPose
+import com.handmotion.ai.ml.PoseReading
 import com.handmotion.ai.ml.RecognitionResult
 import com.handmotion.ai.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -40,23 +44,26 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.Executors
 
 /**
  * Always-on gesture recognition.
  *
- * Runs the front camera + offline hand landmarker in a foreground service, segments the
- * landmark stream into gesture attempts, classifies them against the user's personal
- * gesture library, then executes the assigned action — or advances a multi-gesture
- * sequence.
+ * Runs the front camera + offline hand landmarker in a foreground service and reacts to
+ * two independent kinds of input:
  *
- * Recognition pipeline: frame buffer -> segment (hand appears/moves/leaves) ->
- * [FeatureExtractor] -> [GestureClassifier] -> hold-to-confirm -> action / sequence.
+ * 1. **Built-in quick gestures** ([QuickPoseEngine]) — open palm, fist, peace, thumbs up,
+ *    pinch, ... plus the "open palm → close fist" combo that ships bound to the
+ *    screenshot action. These need no recording, so they work on the very first launch.
+ * 2. **The user's own gestures** — the rolling buffer is segmented, classified against
+ *    the personal template library and executed after the hold-to-confirm delay.
+ *
+ * The camera is shared with the UI through [CameraCoordinator]: whenever the Gesture
+ * Studio or the Testing Lab opens its own preview, this service releases the camera and
+ * takes it back when the screen goes away.
  */
 class RecognitionService : LifecycleService(), HandCameraController.Listener {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val cameraExecutor = Executors.newSingleThreadExecutor()
 
     private lateinit var gestures: GestureRepository
     private lateinit var sequences: SequenceRepository
@@ -77,9 +84,25 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
     private var enabledGestures: List<GestureEntity> = emptyList()
     private var enabledSequences: List<GestureSequenceEntity> = emptyList()
 
+    // ---------------------------------------------------------------- quick gestures
+
+    private var quickEnabled = true
+    private var quickHoldMs = 450L
+    private var quickAssignments: Map<String, QuickAssignment> = QuickGestures.DEFAULT_ASSIGNMENTS
+
+    private val quickEngine = QuickPoseEngine(
+        holdMs = { quickHoldMs },
+        assignments = { quickAssignments },
+        enabled = { quickEnabled },
+        onTrigger = { gesture, assignment -> runQuickGesture(gesture, assignment) },
+        onPose = { reading -> publishPose(reading) }
+    )
+
     private val sequenceEngine = SequenceEngine(
         onCompleted = { seq -> onSequenceCompleted(seq) },
-        onProgress = { seqId, step, name -> RecognitionBus.update { it.copy(sequenceProgress = "$seqId:$step:$name") } },
+        onProgress = { seqId, step, name ->
+            RecognitionBus.update { it.copy(sequenceProgress = "$seqId:$step:$name") }
+        },
         onCancelled = { seqId, reason -> Log.d(TAG, "Sequence $seqId cancelled: $reason") }
     )
 
@@ -93,6 +116,9 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
 
     /** Last classification latency, surfaced in the Testing Lab. */
     private var lastLatencyMs = 0L
+
+    private var lastClassifyAt = 0L
+    private var lastLibraryReload = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -108,6 +134,15 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         serviceScope.launch {
             minHoldMs = settings.minHoldMs.first()
             reloadLibrary()
+        }
+        serviceScope.launch {
+            settings.quickGesturesEnabled.collect { quickEnabled = it }
+        }
+        serviceScope.launch {
+            settings.quickHoldMs.collect { quickHoldMs = it }
+        }
+        serviceScope.launch {
+            settings.quickAssignments.collect { quickAssignments = it }
         }
         mainHandler.post(periodicClassifier)
     }
@@ -135,18 +170,28 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
 
     private fun startRecognition() {
         if (!hasCameraPermission()) {
-            RecognitionBus.update { it.copy(errorMessage = "Camera permission is required for gesture recognition") }
+            RecognitionBus.update {
+                it.copy(errorMessage = "Camera permission is required for gesture recognition")
+            }
             stopSelf()
             return
         }
-        startForegroundCompat()
+        if (!startForegroundCompat()) {
+            stopSelf()
+            return
+        }
         startCamera()
         RecognitionBus.update { it.copy(serviceRunning = true, errorMessage = "") }
     }
 
     private fun startCamera() {
         if (camera?.isRunning == true) return
-        val controller = HandCameraController(this, cameraExecutor)
+        // A foreground screen (Studio / Testing Lab) may own the camera right now.
+        if (CameraCoordinator.uiCameraActive) {
+            RecognitionBus.update { it.copy(cameraActive = false) }
+            return
+        }
+        val controller = HandCameraController(this)
         controller.mirror = true
         controller.listener = this
         camera = controller
@@ -159,15 +204,37 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
     private fun stopCamera() {
         camera?.stop()
         camera = null
+        quickEngine.reset()
         RecognitionBus.update { it.copy(cameraActive = false, handPresent = false) }
+    }
+
+    /** Releases the camera while a screen previews it, and takes it back afterwards. */
+    private fun syncCameraWithUi() {
+        val uiHasCamera = CameraCoordinator.uiCameraActive
+        if (uiHasCamera && camera?.isRunning == true) {
+            Log.d(TAG, "Releasing the camera to the foreground screen")
+            stopCamera()
+        } else if (!uiHasCamera && camera?.isRunning != true) {
+            startCamera()
+        }
     }
 
     // ------------------------------------------------------------------ listener
 
     override fun onHandFrame(frame: HandFrame?) {
-        // MediaPipe callbacks arrive on its own handler thread: hop to main so the
-        // rolling buffer is only touched on one thread.
-        mainHandler.post { handleFrame(frame) }
+        // Delivered on the main thread by the camera controller.
+        handleFrame(frame)
+    }
+
+    override fun onStatus(status: HandCameraController.CameraStatus) {
+        RecognitionBus.update {
+            it.copy(
+                cameraActive = status.running,
+                detectorDelegate = status.delegate,
+                cameraFps = status.fps,
+                handPresent = status.handPresent
+            )
+        }
     }
 
     private fun handleFrame(frame: HandFrame?) {
@@ -179,6 +246,7 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
                 onHandLost()
             }
             RecognitionBus.update { it.copy(handPresent = false) }
+            quickEngine.onFrame(null, now)
             return
         }
         if (!handPresent) {
@@ -189,6 +257,9 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         }
         buffer.add(frame)
         if (buffer.size > MAX_BUFFER) buffer.removeAt(0)
+
+        // Built-in poses are evaluated first: they are deterministic and cheap.
+        quickEngine.onFrame(frame, now)
     }
 
     override fun onError(message: String) {
@@ -200,7 +271,7 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         classifyNow(force = true)
     }
 
-    /** Periodic classification while the hand is visible. */
+    /** Periodic classification while the hand is visible, plus camera bookkeeping. */
     private val periodicClassifier = object : Runnable {
         override fun run() {
             if (camera?.isRunning == true) {
@@ -210,15 +281,14 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
                     lastLibraryReload = System.currentTimeMillis()
                     reloadLibrary()
                 }
-                mainHandler.postDelayed(this, CLASSIFY_INTERVAL_MS)
             }
+            syncCameraWithUi()
+            mainHandler.postDelayed(this, CLASSIFY_INTERVAL_MS)
         }
     }
 
-    private var lastLibraryReload = 0L
-
     private fun classifyNow(force: Boolean) {
-        val snapshot = synchronized(buffer) { buffer.toList() }
+        val snapshot = buffer.toList()
         if (snapshot.size < MIN_FRAMES) return
         val sinceLast = System.currentTimeMillis() - lastClassifyAt
         if (!force && sinceLast < CLASSIFY_INTERVAL_MS) return
@@ -227,7 +297,6 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         classifierHandler?.post {
             val t0 = System.currentTimeMillis()
             val features = FeatureExtractor.extract(snapshot)
-            val latency = System.currentTimeMillis() - t0
             if (features == null) return@post
             val classifier = runBlocking { gestures.classifier() }
             val result = classifier.classify(features)
@@ -236,8 +305,6 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
             mainHandler.post { handleResult(result, elapsed) }
         }
     }
-
-    private var lastClassifyAt = 0L
 
     /** Applies hold-to-confirm, then fires the action or advances a sequence. */
     private fun handleResult(result: RecognitionResult, latency: Long) {
@@ -258,17 +325,20 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
             it.copy(
                 detectedGestureId = result.gestureId, detectedGestureName = name,
                 score = result.score, accepted = true, latencyMs = latency,
-                threshold = enabledGestures.firstOrNull { g -> g.id == result.gestureId }?.confidenceThreshold ?: 0.85f
+                threshold = enabledGestures.firstOrNull { g -> g.id == result.gestureId }
+                    ?.confidenceThreshold ?: 0.85f
             )
         }
 
         // Feed the sequence engine first: sequences take priority over single actions.
-        sequenceEngine.onRecognition(result, state.handedness, System.currentTimeMillis(), enabledSequences)
+        sequenceEngine.onRecognition(
+            result, state.handedness, System.currentTimeMillis(), enabledSequences
+        )
 
         val now = System.currentTimeMillis()
         if (pendingGestureId == result.gestureId) {
             if (now - pendingSince >= minHoldMs) {
-                fireGesture(result.gestureId!!, result.score, name)
+                result.gestureId?.let { fireGesture(it, result.score, name) }
                 pendingGestureId = null
             }
         } else {
@@ -280,7 +350,12 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
     private fun fireGesture(id: Long, score: Float, name: String) {
         val gesture = enabledGestures.firstOrNull { it.id == id } ?: return
         if (gesture.actionType.isBlank() || gesture.actionType == ActionType.NONE.id) {
-            RecognitionBus.update { it.copy(lastAction = "$name (no action assigned)", lastActionAt = System.currentTimeMillis()) }
+            RecognitionBus.update {
+                it.copy(
+                    lastAction = "$name (no action assigned)",
+                    lastActionAt = System.currentTimeMillis()
+                )
+            }
             return
         }
         val startsSequence = enabledSequences.any { seq ->
@@ -301,9 +376,43 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
     private fun executeAction(gesture: GestureEntity) {
         val result = ActionExecutor.execute(this, gesture.actionType, gesture.actionPayload)
         val label = ActionType.fromId(gesture.actionType).label
-        val text = if (result.success) "${gesture.name} → $label" else "${gesture.name} → ${result.message}"
+        val text = if (result.success) "${gesture.name} → $label"
+        else "${gesture.name} → ${result.message}"
         overlay?.show(text, gesture.color)
-        RecognitionBus.update { it.copy(lastAction = text, lastActionAt = System.currentTimeMillis()) }
+        RecognitionBus.update {
+            it.copy(lastAction = text, lastActionAt = System.currentTimeMillis())
+        }
+    }
+
+    // ------------------------------------------------------------- quick gestures
+
+    private fun publishPose(reading: PoseReading) {
+        val pose: HandPose = reading.pose
+        RecognitionBus.update {
+            it.copy(
+                detectedPose = pose.id,
+                detectedPoseLabel = pose.label,
+                poseConfidence = reading.confidence
+            )
+        }
+    }
+
+    /** Runs the action bound to a built-in quick gesture. */
+    private fun runQuickGesture(gesture: QuickGesture, assignment: QuickAssignment) {
+        // A quick gesture wins over a half-confirmed personal gesture.
+        pendingGestureId = null
+        val result = ActionExecutor.execute(this, assignment.actionType, assignment.payload)
+        val label = ActionType.fromId(assignment.actionType).label
+        val text = if (result.success) "${gesture.emoji} ${gesture.title} → $label"
+        else "${gesture.emoji} ${gesture.title} → ${result.message}"
+        overlay?.show(text, QUICK_GESTURE_COLOR)
+        RecognitionBus.update {
+            it.copy(
+                lastAction = text,
+                lastActionAt = System.currentTimeMillis(),
+                lastQuickGesture = gesture.key
+            )
+        }
     }
 
     private fun onSequenceCompleted(seq: GestureSequenceEntity) {
@@ -316,7 +425,13 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         val label = ActionType.fromId(seq.actionType).label
         val text = if (result.success) "${seq.name} → $label" else "${seq.name} → ${result.message}"
         overlay?.show(text, seq.color)
-        RecognitionBus.update { it.copy(lastAction = text, lastActionAt = System.currentTimeMillis(), sequenceProgress = "") }
+        RecognitionBus.update {
+            it.copy(
+                lastAction = text,
+                lastActionAt = System.currentTimeMillis(),
+                sequenceProgress = ""
+            )
+        }
     }
 
     private fun reloadLibrary() {
@@ -340,9 +455,10 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         overlay = null
         classifierThread?.quitSafely()
         classifierThread = null
-        cameraExecutor.shutdown()
         serviceScope.cancel()
-        RecognitionBus.update { it.copy(serviceRunning = false, cameraActive = false, handPresent = false) }
+        RecognitionBus.update {
+            it.copy(serviceRunning = false, cameraActive = false, handPresent = false)
+        }
         super.onDestroy()
     }
 
@@ -383,13 +499,28 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
             .build()
     }
 
-    private fun startForegroundCompat() {
+    /**
+     * Enters the foreground state. Returns false (instead of crashing) when the system
+     * refuses — for example when a camera foreground service is started while the app
+     * is in the background on Android 12+.
+     */
+    private fun startForegroundCompat(): Boolean = try {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        true
+    } catch (t: Throwable) {
+        Log.e(TAG, "startForeground failed", t)
+        RecognitionBus.update {
+            it.copy(
+                errorMessage = "Android blocked the camera service: open the app and start " +
+                    "recognition again (${t.message ?: "background restriction"})"
+            )
+        }
+        false
     }
 
     companion object {
@@ -399,31 +530,32 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         const val ACTION_STOP = "com.handmotion.ai.STOP"
         const val ACTION_TOGGLE = "com.handmotion.ai.TOGGLE"
 
-        /** Rolling buffer length (frames). At ~30 fps this is ~2.5 seconds. */
+        /** Rolling buffer length (frames). At ~15 fps this is ~5 seconds. */
         const val MAX_BUFFER = 75
-        const val MIN_FRAMES = 10
+        const val MIN_FRAMES = 8
         const val CLASSIFY_INTERVAL_MS = 250L
         const val SEQUENCE_GRACE_MS = 900L
         const val LIBRARY_RELOAD_MS = 5000L
 
+        /** Colour used by the feedback overlay for built-in quick gestures. */
+        const val QUICK_GESTURE_COLOR = 0xFF9C6BFF.toInt()
+
         fun start(context: Context) {
             val intent = Intent(context, RecognitionService::class.java)
-            ContextCompatStartForegroundServiceCompat.start(context, intent)
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context, intent)
+            } catch (t: Throwable) {
+                Log.e(TAG, "Cannot start the recognition service", t)
+            }
         }
 
         fun stop(context: Context) {
-            context.startService(
-                Intent(context, RecognitionService::class.java).setAction(ACTION_STOP)
-            )
-        }
-
-        private object ContextCompatStartForegroundServiceCompat {
-            fun start(context: Context, intent: Intent) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
+            try {
+                context.startService(
+                    Intent(context, RecognitionService::class.java).setAction(ACTION_STOP)
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "Cannot stop the recognition service", t)
             }
         }
     }

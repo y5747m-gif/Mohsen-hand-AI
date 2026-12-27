@@ -18,6 +18,7 @@ import com.handmotion.ai.actions.ActionExecutor
 import com.handmotion.ai.actions.ActionStep
 import com.handmotion.ai.actions.ActionType
 import com.handmotion.ai.actions.AccessibilityAction
+import com.handmotion.ai.data.QuickGestures
 import com.handmotion.ai.data.db.GestureEntity
 import com.handmotion.ai.databinding.FragmentActionAssignmentBinding
 import com.handmotion.ai.ui.HandMotionViewModel
@@ -41,6 +42,9 @@ class ActionAssignmentFragment : Fragment() {
     private var gesture: GestureEntity? = null
     private var gestureId: Long = 0L
 
+    /** When set, this screen assigns an action to a built-in quick gesture. */
+    private var quickKey: String = ""
+
     private val categories = ActionType.Category.entries
     private var selectedCategory: ActionType.Category = ActionType.Category.PHONE
     private var selectedAction: ActionType = ActionType.LAUNCH_APP
@@ -58,6 +62,7 @@ class ActionAssignmentFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         gestureId = arguments?.getLong("gestureId", 0L) ?: 0L
+        quickKey = arguments?.getString("quickKey").orEmpty()
 
         binding.categorySpinner.adapter = spinnerAdapter(categories.map { it.name })
         binding.actionSpinner.adapter = spinnerAdapter(emptyList())
@@ -94,7 +99,11 @@ class ActionAssignmentFragment : Fragment() {
         apps = ActionExecutor.launchableApps(requireContext())
         filterApps("")
 
-        viewLifecycleOwner.lifecycleScope.launch { loadGestureForAssignment() }
+        if (quickKey.isNotBlank()) {
+            viewLifecycleOwner.lifecycleScope.launch { loadQuickGesture() }
+        } else {
+            viewLifecycleOwner.lifecycleScope.launch { loadGestureForAssignment() }
+        }
     }
 
     private suspend fun loadGestureForAssignment() {
@@ -120,6 +129,40 @@ class ActionAssignmentFragment : Fragment() {
                 actionSteps.clear(); actionSteps.addAll(it)
                 binding.actionStepList.adapter?.notifyDataSetChanged()
             }
+        }
+    }
+
+    /** Loads the current assignment of a built-in quick gesture (open palm, fist, ...). */
+    private suspend fun loadQuickGesture() {
+        val definition = QuickGestures.byKey(quickKey)
+        binding.targetGesture.text = if (definition != null)
+            getString(R.string.action_assignment_quick_fmt, definition.emoji, definition.title)
+        else
+            getString(R.string.action_assignment_title)
+        val assignment = vm.settings.quickAssignments.first()[quickKey]
+        if (assignment == null || !assignment.hasAction) {
+            // Suggest the default (the combo ships bound to the screenshot action).
+            val fallback = QuickGestures.defaultFor(quickKey)
+            if (fallback.hasAction) applyExistingAction(fallback.actionType, fallback.payload)
+            return
+        }
+        applyExistingAction(assignment.actionType, assignment.payload)
+    }
+
+    /** Restores the category/spinner/payload of an action that is already assigned. */
+    private fun applyExistingAction(actionType: String, payload: String) {
+        if (actionType.isBlank()) return
+        selectedAction = ActionType.fromId(actionType)
+        selectedCategory = selectedAction.category
+        binding.categorySpinner.setSelection(categories.indexOf(selectedCategory))
+        rebuildActionSpinner()
+        val actions = actionsFor(selectedCategory)
+        val idx = actions.indexOf(selectedAction)
+        if (idx >= 0) binding.actionSpinner.setSelection(idx)
+        onActionChanged()
+        ActionStep.listFromJson(payload).let {
+            actionSteps.clear(); actionSteps.addAll(it)
+            binding.actionStepList.adapter?.notifyDataSetChanged()
         }
     }
 
@@ -159,6 +202,20 @@ class ActionAssignmentFragment : Fragment() {
     }
 
     private fun save() {
+        if (quickKey.isNotBlank()) {
+            if (selectedAction == ActionType.NONE) {
+                Toast.makeText(requireContext(), "Pick an action first", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (selectedAction == ActionType.LAUNCH_APP && selectedAppPackage.isBlank()) {
+                Toast.makeText(requireContext(), "Choose an app", Toast.LENGTH_SHORT).show()
+                return
+            }
+            vm.saveQuickAssignment(quickKey, selectedAction.id, currentPayload())
+            Toast.makeText(requireContext(), R.string.action_saved, Toast.LENGTH_SHORT).show()
+            findNavController().popBackStack()
+            return
+        }
         val g = gesture ?: return
         if (selectedAction == ActionType.NONE) {
             Toast.makeText(requireContext(), "Pick an action first", Toast.LENGTH_SHORT).show()

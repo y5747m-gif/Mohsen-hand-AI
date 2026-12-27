@@ -18,27 +18,30 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.handmotion.ai.R
+import com.handmotion.ai.camera.CameraCoordinator
 import com.handmotion.ai.camera.HandCameraController
 import com.handmotion.ai.databinding.FragmentStudioBinding
 import com.handmotion.ai.ml.FeatureExtractor
 import com.handmotion.ai.ml.GestureClassifier
 import com.handmotion.ai.ml.GestureFeatures
 import com.handmotion.ai.ml.HandFrame
+import com.handmotion.ai.ml.HandPose
+import com.handmotion.ai.ml.PoseRecognizer
 import com.handmotion.ai.ml.SampleStats
 import com.handmotion.ai.ui.HandMotionViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executors
 
 /**
  * Gesture Recording Studio — the core of HandMotion AI.
  *
- * Workflow: name the gesture -> show the live camera with a 21-landmark skeleton ->
- * record 3–5 samples -> analyze them (frames, duration, speed, path, energy) ->
- * train/configure the personalized classifier (instantly, from the recorded templates)
- * -> show a recognition preview -> save -> assign an action.
+ * Workflow: name the gesture -> live camera with the 21-landmark skeleton and a live
+ * pose read-out (so it is immediately obvious that the camera sees the hand) -> record
+ * 3–5 samples -> analyze them -> recognition preview -> save -> assign an action.
  *
- * There are no predefined gestures anywhere in this flow.
+ * There are no predefined gestures in this flow: you record it and the app learns it.
+ * The built-in poses shown in the read-out are only feedback (and, in the Quick
+ * gestures screen, optional ready-made triggers).
  */
 class StudioFragment : Fragment(), HandCameraController.Listener {
 
@@ -46,12 +49,17 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     private val binding get() = _binding!!
     private val vm: HandMotionViewModel by activityViewModels()
 
-    private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var camera: HandCameraController? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var recording = false
+
+    /** Frames captured during a recording. */
     private val buffer = ArrayList<HandFrame>()
+
+    /** Always-on rolling buffer, used by the live recognition preview. */
+    private val liveBuffer = ArrayList<HandFrame>()
+
     private var handPresent = false
 
     private val samples = ArrayList<GestureFeatures>()
@@ -64,7 +72,8 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startCamera() else {
-            Toast.makeText(requireContext(), "Camera permission is required", Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), "Camera permission is required", Toast.LENGTH_LONG)
+                .show()
         }
     }
 
@@ -86,6 +95,8 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
         binding.saveButton.setOnClickListener { saveGesture() }
         binding.assignButton.setOnClickListener { goToAssign() }
         binding.testButton.setOnClickListener { findNavController().navigate(R.id.testingLabFragment) }
+        binding.poseChip.text = getString(R.string.studio_pose_waiting)
+        binding.cameraStatus.text = ""
 
         updateSampleCount()
         ensureCameraPermission()
@@ -99,22 +110,33 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     }
 
     private fun startCamera() {
+        if (_binding == null) return
         if (camera?.isRunning == true) return
-        val controller = HandCameraController(requireContext(), cameraExecutor)
+        val controller = HandCameraController(requireContext())
         controller.mirror = true
         controller.listener = this
         camera = controller
         controller.start(viewLifecycleOwner, binding.preview)
     }
 
+    private fun releaseCamera() {
+        camera?.stop()
+        camera = null
+        binding.skeleton.setHand(null)
+    }
+
     // ------------------------------------------------------------------ recording
 
     private fun startRecording() {
+        if (!handPresent) {
+            Toast.makeText(requireContext(), R.string.studio_no_hand, Toast.LENGTH_LONG).show()
+            return
+        }
         recording = true
         buffer.clear()
         binding.recordButton.text = getString(R.string.stop_recording)
         binding.recordButton.setIconResource(R.drawable.ic_stop)
-        binding.noHand.visibility = View.VISIBLE
+        binding.recordingBadge.visibility = View.VISIBLE
     }
 
     private fun stopRecording(auto: Boolean = false) {
@@ -122,11 +144,16 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
         recording = false
         binding.recordButton.text = getString(R.string.start_recording)
         binding.recordButton.setIconResource(R.drawable.ic_camera)
-        binding.noHand.visibility = View.GONE
+        binding.recordingBadge.visibility = View.GONE
 
         val frames = buffer.toList()
         if (frames.size < MIN_SAMPLE_FRAMES) {
-            Toast.makeText(requireContext(), "Movement too short — try a slower, fuller gesture", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                requireContext(),
+                if (auto) "Hand lost — keep it in the frame while recording"
+                else "Movement too short — try a slower, fuller gesture",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
         val features = FeatureExtractor.extract(frames) ?: return
@@ -146,7 +173,7 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
     private fun updateSampleCount() {
         val total = editSampleOffset + samples.size
-        binding.sampleCount.text = "Samples: $total / 5"
+        binding.sampleCount.text = getString(R.string.sample_count_fmt, total)
         binding.analyzeButton.isEnabled = samples.isNotEmpty()
         binding.saveButton.isEnabled = total >= 3
         binding.assignButton.visibility = if (editGestureId > 0) View.VISIBLE else View.GONE
@@ -155,16 +182,22 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
     private fun analyzeSamples() {
         if (samples.size < 2) {
-            Toast.makeText(requireContext(), "Record at least 2 samples to analyze consistency", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                requireContext(), "Record at least 2 samples to analyze consistency",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
-        var sum = 0f; var count = 0
+        var sum = 0f
+        var count = 0
         for (i in samples.indices) for (j in i + 1 until samples.size) {
-            sum += FeatureExtractor.similarity(samples[i], samples[j]); count++
+            sum += FeatureExtractor.similarity(samples[i], samples[j])
+            count++
         }
         val consistency = if (count > 0) sum / count else 0f
         binding.analysisTitle.visibility = View.VISIBLE
-        binding.analysisTitle.text = "Sample analysis — consistency ${"%.0f".format(consistency * 100)}%"
+        binding.analysisTitle.text =
+            "Sample analysis — consistency ${"%.0f".format(consistency * 100)}%"
         Toast.makeText(
             requireContext(),
             "Consistency ${"%.0f".format(consistency * 100)}%: " +
@@ -205,7 +238,8 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
             actionPayload = "",
             threshold = 0.85f
         ) { id ->
-            Toast.makeText(requireContext(), getString(R.string.studio_saved, name), Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.studio_saved, name), Toast.LENGTH_SHORT)
+                .show()
             val args = Bundle().apply { putLong("gestureId", id) }
             findNavController().navigate(R.id.actionAssignmentFragment, args)
         }
@@ -220,28 +254,62 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     // ------------------------------------------------------------------ camera
 
     override fun onHandFrame(frame: HandFrame?) {
-        mainHandler.post {
-            if (frame == null) {
-                handPresent = false
-                binding.skeleton.setHand(null)
-                if (recording) {
-                    if (buffer.size >= MIN_SAMPLE_FRAMES) stopRecording(auto = true)
-                    else binding.noHand.visibility = View.VISIBLE
-                }
-                return@post
-            }
-            handPresent = true
-            binding.noHand.visibility = View.GONE
-            binding.skeleton.setHand(frame.landmarks)
+        if (_binding == null) return
+        if (frame == null) {
+            handPresent = false
+            binding.skeleton.setHand(null)
+            binding.poseChip.text = getString(R.string.studio_pose_waiting)
+            liveBuffer.clear()
             if (recording) {
-                buffer.add(frame)
-                if (buffer.size > MAX_RECORD_FRAMES) buffer.removeAt(0)
+                if (buffer.size >= MIN_SAMPLE_FRAMES) stopRecording(auto = true)
+                binding.recordingBadge.visibility = View.GONE
             }
+            return
+        }
+        handPresent = true
+        binding.skeleton.setHand(frame.landmarks)
+
+        val reading = PoseRecognizer.recognize(frame)
+        binding.poseChip.text = if (reading.pose == HandPose.NONE) {
+            getString(R.string.studio_pose_unknown)
+        } else {
+            getString(
+                R.string.studio_pose_fmt,
+                reading.pose.emoji,
+                reading.pose.label,
+                reading.confidence * 100
+            )
+        }
+
+        liveBuffer.add(frame)
+        if (liveBuffer.size > MAX_LIVE_FRAMES) liveBuffer.removeAt(0)
+
+        if (recording) {
+            buffer.add(frame)
+            if (buffer.size > MAX_RECORD_FRAMES) buffer.removeAt(0)
+        }
+    }
+
+    override fun onStatus(status: HandCameraController.CameraStatus) {
+        if (_binding == null) return
+        binding.cameraStatus.text = if (status.running) {
+            getString(
+                R.string.studio_camera_status_fmt,
+                if (status.facingFront) "front" else "back",
+                status.delegate,
+                status.fps.toInt()
+            )
+        } else if (status.message.isNotBlank()) {
+            status.message
+        } else {
+            ""
         }
     }
 
     override fun onError(message: String) {
-        mainHandler.post { Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show() }
+        if (_binding == null) return
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+        binding.cameraStatus.text = message
     }
 
     /** Live recognition preview against the recorded samples. */
@@ -249,7 +317,7 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
         override fun run() {
             if (_binding == null) return
             val classifier = previewClassifier
-            val frames = buffer.toList()
+            val frames = liveBuffer.toList()
             if (classifier != null && handPresent && frames.size >= 12) {
                 val features = FeatureExtractor.extract(frames)
                 if (features != null) {
@@ -269,6 +337,9 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
     override fun onResume() {
         super.onResume()
+        // Take the camera over from the background recognition service (if it runs).
+        CameraCoordinator.acquireUiCamera()
+        startCamera()
         mainHandler.post(previewRunnable)
         viewLifecycleOwner.lifecycleScope.launch { refreshEditState() }
     }
@@ -285,13 +356,17 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     override fun onPause() {
         super.onPause()
         mainHandler.removeCallbacks(previewRunnable)
+        if (recording) stopRecording()
+        releaseCamera()
+        CameraCoordinator.releaseUiCamera()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        mainHandler.removeCallbacks(previewRunnable)
         camera?.stop()
         camera = null
-        cameraExecutor.shutdown()
+        CameraCoordinator.releaseUiCamera()
         _binding = null
     }
 
@@ -311,9 +386,12 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val s = sampleStats[position]
-            holder.view.findViewById<android.widget.TextView>(R.id.sample_index).text = "#${position + 1}"
-            holder.view.findViewById<android.widget.TextView>(R.id.sample_frames).text = "${s.frameCount} fr"
-            holder.view.findViewById<android.widget.TextView>(R.id.sample_duration).text = "${s.durationMs} ms"
+            holder.view.findViewById<android.widget.TextView>(R.id.sample_index).text =
+                "#${position + 1}"
+            holder.view.findViewById<android.widget.TextView>(R.id.sample_frames).text =
+                "${s.frameCount} fr"
+            holder.view.findViewById<android.widget.TextView>(R.id.sample_duration).text =
+                "${s.durationMs} ms"
             holder.view.findViewById<android.widget.TextView>(R.id.sample_speed).text =
                 "%.3f".format(s.meanSpeed)
             holder.view.findViewById<android.widget.TextView>(R.id.sample_energy).text =
@@ -324,6 +402,7 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
     companion object {
         const val MIN_SAMPLE_FRAMES = 10
         const val MAX_RECORD_FRAMES = 90
+        const val MAX_LIVE_FRAMES = 90
         const val PREVIEW_INTERVAL_MS = 250L
         const val NEW_GESTURE_ID = -1L
     }

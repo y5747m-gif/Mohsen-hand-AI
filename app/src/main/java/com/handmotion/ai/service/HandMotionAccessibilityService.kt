@@ -26,6 +26,9 @@ class HandMotionAccessibilityService : AccessibilityService() {
         const val GLOBAL_ACTION_QUICK_SETTINGS = 5
         const val GLOBAL_ACTION_LOCK_SCREEN = 8
 
+        /** AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT (added in Android 12). */
+        const val GLOBAL_ACTION_TAKE_SCREENSHOT = 9
+
         /** Custom actions used for the scroll shortcuts (not part of the framework). */
         const val GLOBAL_ACTION_SCROLL_UP = 100
         const val GLOBAL_ACTION_SCROLL_DOWN = 101
@@ -64,6 +67,19 @@ class HandMotionAccessibilityService : AccessibilityService() {
         GLOBAL_ACTION_SCROLL_LEFT -> swipe(0.75f, 0.5f, 0.3f, 0.5f)
         GLOBAL_ACTION_SCROLL_RIGHT -> swipe(0.3f, 0.5f, 0.75f, 0.5f)
         else -> super.performGlobalAction(action)
+    }
+
+    /**
+     * Takes a screenshot through the framework's accessibility action (Android 12+).
+     * Returns false when the platform is too old or the action is refused.
+     */
+    fun takeScreenshot(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        return try {
+            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /** Executes a named accessibility action (tap, long press, copy, ...). */

@@ -198,5 +198,11 @@ class HandMotionViewModel(app: Application) : AndroidViewModel(app) {
         onDone(count)
     }
 
+    /** Assigns an action to a built-in quick gesture (open palm, fist, combo, ...). */
+    fun saveQuickAssignment(key: String, actionType: String, payload: String) =
+        viewModelScope.launch {
+            settings.setQuickAssignment(key, actionType, payload)
+        }
+
     fun actionLabel(type: String): String = ActionType.fromId(type).label
 }

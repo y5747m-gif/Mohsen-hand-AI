@@ -16,11 +16,15 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.handmotion.ai.R
+import com.handmotion.ai.camera.CameraCoordinator
 import com.handmotion.ai.camera.HandCameraController
 import com.handmotion.ai.data.db.Converters
+import com.handmotion.ai.data.db.GestureEntity
 import com.handmotion.ai.databinding.FragmentTestingLabBinding
 import com.handmotion.ai.ml.FeatureExtractor
 import com.handmotion.ai.ml.HandFrame
+import com.handmotion.ai.ml.HandPose
+import com.handmotion.ai.ml.PoseRecognizer
 import com.handmotion.ai.ui.HandMotionViewModel
 import com.handmotion.ai.ui.common.SimpleSpinnerListener
 import kotlinx.coroutines.Dispatchers
@@ -32,9 +36,13 @@ import kotlinx.coroutines.withContext
  *
  * Measures recognition on gestures the user performs *right now*: expected vs detected,
  * accuracy over the recorded test trials, false detections, latency and an overall
- * pass/fail verdict. It also runs a leave-one-out check over the stored training
- * samples and reports it separately — the app never presents training-sample accuracy
- * as real-world accuracy.
+ * pass/fail verdict. It also runs a leave-one-out check over the stored training samples
+ * and reports it separately — the app never presents training-sample accuracy as
+ * real-world accuracy.
+ *
+ * A live pose read-out under the preview shows what the camera currently sees, so a test
+ * that fails because the hand is not detected is immediately distinguishable from one
+ * that fails because the gesture differs.
  */
 class TestingLabFragment : Fragment(), HandCameraController.Listener {
 
@@ -42,7 +50,6 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
     private val binding get() = _binding!!
     private val vm: HandMotionViewModel by activityViewModels()
 
-    private val cameraExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var camera: HandCameraController? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -52,11 +59,15 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
     private var expectedId: Long = 0L
     private var expectedName: String = ""
 
+    /** Snapshot of the gestures currently shown in the spinner (index -> gesture). */
+    private var spinnerGestures: List<GestureEntity> = emptyList()
+
     private var trials = 0
     private var correct = 0
     private var falseDetections = 0
     private var lastLatencyMs = 0L
     private var testSessionId = 0
+    private var lastTrialAt = 0L
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -74,7 +85,7 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
             requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("Select a gesture")
         )
         binding.gestureSpinner.setOnItemSelectedListener(SimpleSpinnerListener { index ->
-            val gestures = vm.allGestures.value
+            val gestures = spinnerGestures
             if (index in gestures.indices) {
                 expectedId = gestures[index].id
                 expectedName = gestures[index].name
@@ -93,6 +104,7 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
         binding.falseValue.text = "0"
         binding.latencyValue.text = "—"
         binding.verdict.text = getString(R.string.test_idle)
+        binding.poseChip.text = getString(R.string.studio_pose_waiting)
 
         refreshGestureSpinner()
 
@@ -108,6 +120,7 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
 
     private fun refreshGestureSpinner() {
         val gestures = vm.allGestures.value
+        spinnerGestures = gestures
         val names = gestures.map { it.name }
         binding.gestureSpinner.adapter = ArrayAdapter(
             requireContext(), android.R.layout.simple_spinner_dropdown_item,
@@ -120,23 +133,32 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
     }
 
     private fun startCamera() {
+        if (_binding == null) return
         if (camera?.isRunning == true) return
-        val controller = HandCameraController(requireContext(), cameraExecutor)
+        val controller = HandCameraController(requireContext())
         controller.mirror = true
         controller.listener = this
         camera = controller
         controller.start(viewLifecycleOwner, binding.preview)
     }
 
+    private fun releaseCamera() {
+        camera?.stop()
+        camera = null
+    }
+
     private fun toggleTest() {
         if (expectedId <= 0) {
-            Toast.makeText(requireContext(), "Choose a gesture to test first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Choose a gesture to test first", Toast.LENGTH_SHORT)
+                .show()
             return
         }
         testing = !testing
         if (testing) {
             trials = 0; correct = 0; falseDetections = 0; lastLatencyMs = 0
             testSessionId++
+            lastTrialAt = 0L
+            buffer.clear()
             binding.testButton.text = getString(R.string.stop_test)
             binding.testButton.setIconResource(R.drawable.ic_stop)
             binding.expectedValue.text = expectedName
@@ -145,6 +167,7 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
             binding.verdict.setTextColor(0xFF9AA4B2.toInt())
             binding.falseValue.text = "0"
             binding.latencyValue.text = "—"
+            binding.accuracyValue.text = "—"
         } else {
             binding.testButton.text = getString(R.string.start_test)
             binding.testButton.setIconResource(R.drawable.ic_play)
@@ -163,13 +186,18 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
         binding.falseValue.text = falseDetections.toString()
         binding.latencyValue.text = getString(R.string.latency_fmt, lastLatencyMs)
         val pass = accuracy >= 0.8f && falseDetections == 0
-        binding.verdict.text = if (pass) getString(R.string.test_success) else getString(R.string.test_fail)
+        binding.verdict.text =
+            if (pass) getString(R.string.test_success) else getString(R.string.test_fail)
         binding.verdict.setTextColor(if (pass) 0xFF4ADE80.toInt() else 0xFFFF6B6B.toInt())
     }
 
+    /** Classifies the last appearance of the hand as one test trial. */
     private fun onTrial() {
         val frames = buffer.toList()
-        if (frames.size < 10) return
+        if (frames.size < MIN_TRIAL_FRAMES) return
+        // The buffer is consumed: one appearance of the hand = one trial.
+        buffer.clear()
+        lastTrialAt = System.currentTimeMillis()
         val sessionId = testSessionId
         viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.Default) {
@@ -178,11 +206,11 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 val r = classifier.classify(features)
                 val latency = android.os.SystemClock.elapsedRealtime() - t0
-                Triple(r, latency, true)
+                r to latency
             } ?: return@launch
             if (sessionId != testSessionId) return@launch
-            val (r, latency, _) = result
-            lastLatencyMs = latency
+            val r = result.first
+            lastLatencyMs = result.second
             trials++
             if (r.accepted && r.gestureId == expectedId) {
                 correct++
@@ -190,7 +218,8 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
                 binding.detectedValue.setTextColor(0xFF4ADE80.toInt())
             } else if (r.accepted) {
                 falseDetections++
-                val name = vm.allGestures.value.firstOrNull { it.id == r.gestureId }?.name ?: "Unknown"
+                val name = vm.allGestures.value.firstOrNull { it.id == r.gestureId }?.name
+                    ?: "Unknown"
                 binding.detectedValue.text = name
                 binding.detectedValue.setTextColor(0xFFFFD166.toInt())
             } else {
@@ -243,29 +272,68 @@ class TestingLabFragment : Fragment(), HandCameraController.Listener {
     // ------------------------------------------------------------------ camera
 
     override fun onHandFrame(frame: HandFrame?) {
-        mainHandler.post {
-            if (frame == null) {
-                handPresent = false
-                binding.skeleton.setHand(null)
-                if (testing && buffer.size >= 10) onTrial()
-                return@post
-            }
-            handPresent = true
-            binding.skeleton.setHand(frame.landmarks)
+        if (_binding == null) return
+        if (frame == null) {
+            handPresent = false
+            binding.skeleton.setHand(null)
+            binding.poseChip.text = getString(R.string.studio_pose_waiting)
+            if (testing && buffer.size >= MIN_TRIAL_FRAMES) onTrial()
+            return
+        }
+        handPresent = true
+        binding.skeleton.setHand(frame.landmarks)
+        val reading = PoseRecognizer.recognize(frame)
+        binding.poseChip.text = if (reading.pose == HandPose.NONE) {
+            getString(R.string.studio_pose_unknown)
+        } else {
+            getString(
+                R.string.studio_pose_fmt,
+                reading.pose.emoji,
+                reading.pose.label,
+                reading.confidence * 100
+            )
+        }
+        if (testing) {
             buffer.add(frame)
-            if (buffer.size > 90) buffer.removeAt(0)
+            if (buffer.size > MAX_TRIAL_FRAMES) buffer.removeAt(0)
+        }
+    }
+
+    override fun onStatus(status: HandCameraController.CameraStatus) {
+        if (_binding == null) return
+        if (!status.running && status.message.isNotBlank()) {
+            binding.poseChip.text = status.message
         }
     }
 
     override fun onError(message: String) {
-        mainHandler.post { Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show() }
+        if (_binding == null) return
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CameraCoordinator.acquireUiCamera()
+        startCamera()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (testing) toggleTest()
+        releaseCamera()
+        CameraCoordinator.releaseUiCamera()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         camera?.stop()
         camera = null
-        cameraExecutor.shutdown()
+        CameraCoordinator.releaseUiCamera()
         _binding = null
+    }
+
+    companion object {
+        const val MIN_TRIAL_FRAMES = 10
+        const val MAX_TRIAL_FRAMES = 90
     }
 }

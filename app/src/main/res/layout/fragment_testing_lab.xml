@@ -48,13 +48,25 @@
             <androidx.camera.view.PreviewView
                 android:id="@+id/preview"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleX="-1" />
+                android:layout_height="match_parent" />
 
             <com.handmotion.ai.camera.HandSkeletonView
                 android:id="@+id/skeleton"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/pose_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_pill"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="6dp"
+                android:text="@string/studio_pose_waiting"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
         </FrameLayout>
 
         <com.google.android.material.button.MaterialButton

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -25,6 +27,9 @@ object ActionExecutor {
     /** Result of one execution, surfaced in the feedback overlay / Testing Lab. */
     data class Result(val success: Boolean, val message: String)
 
+    /** Last known torch state, so the same gesture can toggle the flashlight. */
+    @Volatile private var torchOn = false
+
     /** Runs one action. [payload] semantics depend on the action type. */
     fun execute(context: Context, actionType: String, payload: String): Result {
         val type = ActionType.fromId(actionType)
@@ -43,6 +48,8 @@ object ActionExecutor {
                 ActionType.OPEN_SETTINGS -> openSettings(context)
                 ActionType.OPEN_APP_SETTINGS -> openAppSettings(context, payload)
                 ActionType.TAKE_PHOTO -> takePhoto(context)
+                ActionType.TAKE_SCREENSHOT -> takeScreenshot(context)
+                ActionType.TOGGLE_FLASHLIGHT -> toggleFlashlight(context)
                 ActionType.NAV_HOME -> globalAction(context, HandMotionAccessibilityService.GLOBAL_ACTION_HOME)
                 ActionType.NAV_BACK -> globalAction(context, HandMotionAccessibilityService.GLOBAL_ACTION_BACK)
                 ActionType.NAV_RECENTS -> globalAction(context, HandMotionAccessibilityService.GLOBAL_ACTION_RECENTS)
@@ -145,6 +152,46 @@ object ActionExecutor {
             Result(true, "Camera opened")
         } catch (e: ActivityNotFoundException) {
             Result(false, "No camera app available")
+        }
+    }
+
+    /**
+     * Takes a system screenshot.
+     *
+     * Android 12 (API 31) added an accessibility global action for screenshots, which
+     * needs no extra permission beyond the accessibility service the app already uses.
+     * Older releases have no public API for it (MediaProjection would require a
+     * consent dialog on every capture), so we say so instead of failing silently.
+     */
+    private fun takeScreenshot(context: Context): Result {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return Result(false, "Screenshots need Android 12 or newer")
+        }
+        val service = HandMotionAccessibilityService.instance
+            ?: return Result(false, "Enable the HandMotion accessibility service to take screenshots")
+        val ok = service.takeScreenshot()
+        return if (ok) Result(true, "Screenshot taken") else Result(false, "Screenshot failed")
+    }
+
+    /** Toggles the camera torch when the device has one. */
+    private fun toggleFlashlight(context: Context): Result {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+            ?: return Result(false, "No camera service on this device")
+        val id = try {
+            manager.cameraIdList.firstOrNull { cam ->
+                manager.getCameraCharacteristics(cam)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        } catch (e: Exception) {
+            null
+        } ?: return Result(false, "This device has no flashlight")
+        return try {
+            torchOn = !torchOn
+            manager.setTorchMode(id, torchOn)
+            Result(true, if (torchOn) "Flashlight on" else "Flashlight off")
+        } catch (e: Exception) {
+            torchOn = false
+            Result(false, e.message ?: "Flashlight failed")
         }
     }
 

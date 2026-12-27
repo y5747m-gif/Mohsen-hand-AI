@@ -144,4 +144,30 @@
     <string name="about_body">HandMotion AI records your own gestures and learns to recognise them on-device. Recognition runs fully offline with the MediaPipe hand landmarker; your gesture library never leaves the device unless you export it.</string>
     <string name="permission_needed">Permission needed</string>
     <string name="grant">Grant</string>
+
+    <!-- Camera diagnostics / live pose -->
+    <string name="studio_pose_waiting">No hand in view — show your palm to the camera</string>
+    <string name="studio_pose_unknown">Hand detected — hold a clear pose</string>
+    <string name="studio_pose_fmt">%1$s %2$s · %3$.0f%%</string>
+    <string name="studio_camera_status_fmt">Camera: %1$s · %2$s delegate · %3$d fps</string>
+    <string name="settings_diagnostics">Camera diagnostics</string>
+    <string name="settings_diagnostics_idle">Recognition is off — turn on the background service to see camera diagnostics.</string>
+    <string name="settings_diagnostics_no_camera">Recognition is on but the camera is released (a screen is using it) or still starting…</string>
+    <string name="settings_diagnostics_fmt">Camera: %1$s · %2$s delegate · %3$d fps · pose: %4$s (%5$d%%)</string>
+    <string name="settings_quick_status_fmt">%1$d of %2$d quick gestures armed</string>
+
+    <!-- Quick gestures (built-in poses, no recording needed) -->
+    <string name="quick_title">Quick gestures</string>
+    <string name="quick_intro">Ready-made hand poses that work instantly — no recording, no training. Open palm, closed fist, peace sign, thumbs up and more are read directly from your hand. Bind any of them to any action, exactly like your own gestures.</string>
+    <string name="quick_enable">Enable quick gestures</string>
+    <string name="quick_live_waiting">Live pose: none yet — hold your hand in front of the camera</string>
+    <string name="quick_live_off">Live pose: start the recognition service to see what the camera reads</string>
+    <string name="quick_live_pose_fmt">Live pose: %1$s (%2$.0f%%)</string>
+    <string name="quick_no_action">No action — tap to assign one</string>
+    <string name="quick_note">A pose must be held still for a moment, and it fires once per hold: release it before it can trigger again.</string>
+    <string name="quick_screenshot_note">“Open palm → close fist” ships bound to Take screenshot (Android 12 or newer, with the HandMotion accessibility service enabled). Open your hand, then close it into a fist.</string>
+    <string name="library_quick_title">Quick gestures</string>
+    <string name="library_quick_subtitle">Open palm, fist, screenshot combo — no recording needed</string>
+    <string name="library_quick_enabled_fmt">%1$d armed — tap to change</string>
+    <string name="action_assignment_quick_fmt">Quick gesture: %1$s %2$s</string>
 </resources>

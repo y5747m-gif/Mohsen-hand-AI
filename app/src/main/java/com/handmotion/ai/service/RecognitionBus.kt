@@ -32,7 +32,17 @@ object RecognitionBus {
         val lastActionAt: Long = 0,
         /** Sequence progress: "sequenceId:stepIndex:stepName" or "". */
         val sequenceProgress: String = "",
-        val errorMessage: String = ""
+        val errorMessage: String = "",
+        /** Built-in pose currently held: id, label and confidence (empty = none). */
+        val detectedPose: String = "",
+        val detectedPoseLabel: String = "",
+        val poseConfidence: Float = 0f,
+        /** "GPU" / "CPU" — which MediaPipe delegate is in use. */
+        val detectorDelegate: String = "",
+        /** Camera analysis frame rate, for the diagnostics line. */
+        val cameraFps: Float = 0f,
+        /** Last built-in quick gesture that fired (its key), for the UI. */
+        val lastQuickGesture: String = ""
     )
 
     private val _state = MutableStateFlow(State())
