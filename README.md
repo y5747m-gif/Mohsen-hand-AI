@@ -11,6 +11,14 @@ Recognition runs **fully offline** on the device with the official Google MediaP
 landmarker (21 landmarks). Your gesture library is stored in a local Room database and
 survives restarts and app updates.
 
+**🌐 Live website:** [mohsen-hand-ai.vercel.app](https://mohsen-hand-ai.vercel.app)
+
+The website is a static site in [`website/`](website/) (`index.html`, `404.html`,
+`favicon.svg`) with no build step. [`vercel.json`](vercel.json) points Vercel at that
+directory (`outputDirectory: "website"`), so pushes to `main` deploy automatically and
+`/` serves the landing page instead of a 404. To preview locally:
+`python3 -m http.server 8000 --directory website`, then open <http://localhost:8000>.
+
 ---
 
 ## Feature overview
@@ -90,6 +98,8 @@ app/src/main/
     service/     foreground recognition service, accessibility service, overlay, boot
     ui/          Library, Studio, Action assignment, Sequences, Testing Lab, Settings
   res/           layouts, navigation, themes, vector icons, adaptive launcher icon
+website/          landing page served by Vercel (index.html, 404.html, favicon.svg)
+vercel.json       Vercel config: static output from website/, no build step
 ```
 
 ---
