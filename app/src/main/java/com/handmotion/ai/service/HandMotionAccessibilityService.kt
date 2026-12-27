@@ -54,14 +54,13 @@ class HandMotionAccessibilityService : AccessibilityService() {
         instance = this
         // Mutate the info the system parsed from accessibility_service_config.xml
         // instead of replacing it: a brand-new AccessibilityServiceInfo drops the
-        // capabilities (canPerformGestures / canTakeScreenshot), which silently broke
-        // the scroll actions and would break screenshots.
+        // capabilities declared in the XML (canPerformGestures for the synthetic swipes,
+        // canTakeScreenshot for screenshots), because capabilities are not writable at
+        // runtime. Only the dynamically configurable properties are touched here.
         val info = serviceInfo ?: AccessibilityServiceInfo()
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         info.notificationTimeout = 50
-        info.capabilities = info.capabilities or
-            AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES
         serviceInfo = info
     }
 
