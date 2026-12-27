@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/libraryFragment">
+
+    <fragment
+        android:id="@+id/libraryFragment"
+        android:name="com.handmotion.ai.ui.library.LibraryFragment"
+        android:label="@string/library_title" />
+
+    <fragment
+        android:id="@+id/studioFragment"
+        android:name="com.handmotion.ai.ui.studio.StudioFragment"
+        android:label="@string/studio_title" />
+
+    <fragment
+        android:id="@+id/actionAssignmentFragment"
+        android:name="com.handmotion.ai.ui.action.ActionAssignmentFragment"
+        android:label="@string/action_assignment_title">
+        <argument
+            android:name="gestureId"
+            app:argType="long"
+            android:defaultValue="0L" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/sequencesFragment"
+        android:name="com.handmotion.ai.ui.sequences.SequencesFragment"
+        android:label="@string/sequences_title" />
+
+    <fragment
+        android:id="@+id/sequenceEditorFragment"
+        android:name="com.handmotion.ai.ui.sequences.SequenceEditorFragment"
+        android:label="@string/sequence_editor_title">
+        <argument
+            android:name="sequenceId"
+            app:argType="long"
+            android:defaultValue="0L" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/testingLabFragment"
+        android:name="com.handmotion.ai.ui.lab.TestingLabFragment"
+        android:label="@string/lab_title" />
+
+    <fragment
+        android:id="@+id/settingsFragment"
+        android:name="com.handmotion.ai.ui.settings.SettingsFragment"
+        android:label="@string/settings_title" />
+</navigation>

@@ -1,0 +1,147 @@
+<resources>
+    <string name="app_name">HandMotion AI</string>
+    <string name="tagline">Users don\'t learn how to control HandMotion AI.\nHandMotion AI learns how users want to control their phones.</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_library">Library</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_lab">Testing Lab</string>
+    <string name="nav_sequences">Sequences</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Service / permissions -->
+    <string name="notification_channel_name">Gesture recognition</string>
+    <string name="notification_channel_description">Keeps the camera-based gesture recognizer running in the background.</string>
+    <string name="notification_title">HandMotion AI is listening</string>
+    <string name="notification_text">Performing one of your gestures will trigger its action.</string>
+    <string name="action_stop">Stop recognition</string>
+    <string name="accessibility_service_label">HandMotion AI gestures</string>
+    <string name="accessibility_service_description">Executes the system actions you assign to gestures: Back, Home, Recents, Notifications, scrolling and simple taps. It never reads screen content.</string>
+
+    <!-- Library -->
+    <string name="library_title">My gestures</string>
+    <string name="library_empty">No gestures yet.\nCreate your first one in the Studio.</string>
+    <string name="create_gesture">Create new gesture</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="export">Export</string>
+    <string name="delete">Delete</string>
+    <string name="edit">Edit</string>
+    <string name="samples_fmt">%1$d samples</string>
+    <string name="threshold_fmt">Threshold %1$.2f</string>
+    <string name="action_none">No action assigned</string>
+    <string name="exported_to">Exported to %1$s</string>
+    <string name="import_gesture">Import gesture</string>
+    <string name="import_library">Import library file</string>
+
+    <!-- Studio -->
+    <string name="studio_title">Gesture Studio</string>
+    <string name="studio_step_intro_title">1 · Name your gesture</string>
+    <string name="studio_step_intro_body">Invent any hand movement — a wave, a pinch, a swipe, a sign. There are no predefined gestures: you record it and the app learns it.</string>
+    <string name="studio_name_hint">Gesture name</string>
+    <string name="studio_step_record_title">2 · Record 3–5 samples</string>
+    <string name="studio_step_record_body">Hold your hand in front of the camera, press Start recording, perform the movement once, then stop. Repeat 3 to 5 times with small natural variations.</string>
+    <string name="start_recording">Start recording</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="recording">Recording…</string>
+    <string name="sample_count_fmt">Samples: %1$d / 5</string>
+    <string name="analyze_samples">Analyze samples</string>
+    <string name="recognition_preview">3 · Recognition preview</string>
+    <string name="save_gesture">Save gesture</string>
+    <string name="test_gesture">Test in the Lab</string>
+    <string name="studio_saved">Gesture saved: %1$s</string>
+    <string name="studio_need_samples">Record at least 3 samples first.</string>
+    <string name="studio_no_hand">No hand detected — move closer to the camera.</string>
+    <string name="studio_analysis_title">Sample analysis</string>
+    <string name="preview_match_fmt">Match: %1$s (%2$.0f%%)</string>
+    <string name="preview_no_match">No match yet</string>
+    <string name="assign_action">4 · Assign an action</string>
+    <string name="studio_recording_tip">Tip: keep the movement the same length each time.</string>
+
+    <!-- Sample analysis table -->
+    <string name="col_sample">Sample</string>
+    <string name="col_frames">Frames</string>
+    <string name="col_duration">Duration</string>
+    <string name="col_speed">Mean speed</string>
+    <string name="col_path">Path</string>
+    <string name="col_energy">Energy</string>
+
+    <!-- Action assignment -->
+    <string name="action_assignment_title">Assign an action</string>
+    <string name="action_category">Category</string>
+    <string name="choose_app">Choose an app</string>
+    <string name="choose_accessibility_action">Choose an accessibility action</string>
+    <string name="action_sequence_editor">Action sequence</string>
+    <string name="add_action_step">Add action step</string>
+    <string name="save_action">Save action</string>
+    <string name="action_saved">Action assigned</string>
+    <string name="test_action">Test action</string>
+    <string name="launch_app_hint">Type a package name or pick an app below.</string>
+    <string name="search_hint">Search…</string>
+
+    <!-- Sequences -->
+    <string name="sequences_title">Gesture sequences</string>
+    <string name="sequences_empty">Chain several gestures into one command.\nExample: Open palm → Point → Swipe left → Launch camera.</string>
+    <string name="create_sequence">Create sequence</string>
+    <string name="sequence_editor_title">Sequence editor</string>
+    <string name="sequence_name_hint">Sequence name</string>
+    <string name="add_gesture_step">Add gesture</string>
+    <string name="max_gap_hint">Maximum time between gestures (ms)</string>
+    <string name="required_hand">Required hand</string>
+    <string name="min_confidence">Recognition confidence</string>
+    <string name="repetition_count">Repetition count</string>
+    <string name="cancel_gesture">Cancellation gesture</string>
+    <string name="none">None</string>
+    <string name="any_hand">Any</string>
+    <string name="left_hand">Left</string>
+    <string name="right_hand">Right</string>
+    <string name="save_sequence">Save sequence</string>
+    <string name="sequence_saved">Sequence saved</string>
+    <string name="sequence_step_fmt">Step %1$d · %2$s</string>
+    <string name="sequence_empty_steps">Add at least one gesture.</string>
+    <string name="sequence_action">Action to run on completion</string>
+
+    <!-- Testing Lab -->
+    <string name="lab_title">Testing Lab</string>
+    <string name="lab_intro">Test a gesture repeatedly before trusting it. Accuracy here is measured on gestures you perform now — never claimed from the training samples alone.</string>
+    <string name="select_gesture">Select a gesture</string>
+    <string name="start_test">Start test</string>
+    <string name="stop_test">Stop test</string>
+    <string name="expected">Expected</string>
+    <string name="detected">Detected</string>
+    <string name="accuracy">Accuracy on test samples</string>
+    <string name="false_detections">False detections</string>
+    <string name="latency">Recognition latency</string>
+    <string name="success">Success</string>
+    <string name="failure">Failure</string>
+    <string name="test_result_fmt">%1$d / %2$d correct</string>
+    <string name="latency_fmt">%1$d ms</string>
+    <string name="run_cross_validation">Run leave-one-out check on training samples</string>
+    <string name="cross_validation_result">Leave-one-out: %1$d / %2$d correct</string>
+    <string name="test_idle">Press Start test and perform the gesture 10 times.</string>
+    <string name="test_success">PASS</string>
+    <string name="test_fail">FAIL</string>
+    <string name="test_accuracy_note">Reported accuracy reflects only the test samples recorded in this session.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_service">Recognition service</string>
+    <string name="settings_service_toggle">Run recognition in the background</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_camera">Camera</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_overlay">Display over other apps</string>
+    <string name="settings_accessibility">Accessibility service</string>
+    <string name="settings_write_settings">Modify system settings (brightness)</string>
+    <string name="settings_recognition">Recognition</string>
+    <string name="settings_default_threshold">Default confidence threshold</string>
+    <string name="settings_hold_time">Hold-to-confirm time (ms)</string>
+    <string name="settings_mirror">Mirror the camera preview</string>
+    <string name="settings_feedback">Show feedback overlay</string>
+    <string name="settings_library">Gesture library</string>
+    <string name="settings_export_all">Export all gestures</string>
+    <string name="settings_import_all">Import gesture file</string>
+    <string name="settings_about">About</string>
+    <string name="about_body">HandMotion AI records your own gestures and learns to recognise them on-device. Recognition runs fully offline with the MediaPipe hand landmarker; your gesture library never leaves the device unless you export it.</string>
+    <string name="permission_needed">Permission needed</string>
+    <string name="grant">Grant</string>
+</resources>
