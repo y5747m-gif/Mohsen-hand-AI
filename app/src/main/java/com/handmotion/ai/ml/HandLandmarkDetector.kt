@@ -47,7 +47,7 @@ class HandLandmarkDetector(
                     HandFrame(
                         landmarks = lm.map { LandmarkPoint(it.x(), it.y(), it.z()) },
                         handedness = result.handedness().firstOrNull()?.firstOrNull()?.categoryName() ?: "",
-                        timestampMs = inputImage.timestamp()
+                        timestampMs = inputImage.timestamp
                     )
                 }
                 onResult(frame)

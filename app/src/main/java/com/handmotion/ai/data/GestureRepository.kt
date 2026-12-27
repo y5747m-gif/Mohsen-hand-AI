@@ -198,12 +198,19 @@ class GestureRepository(private val context: Context) {
         )
         val id = gestureDao.insertGestureWithSamples(
             g,
-            features.map {
+            features.mapIndexed { index, f ->
+                val so = samplesJson.optJSONObject(index)
                 GestureSampleEntity(
                     gestureId = 0,
-                    featuresJson = Converters().featuresToJson(it),
-                    frameCount = FeatureExtractor.SEQUENCE_FRAMES,
-                    energy = it.energy
+                    featuresJson = Converters().featuresToJson(f),
+                    frameCount = so?.optInt("frameCount", FeatureExtractor.SEQUENCE_FRAMES)
+                        ?: FeatureExtractor.SEQUENCE_FRAMES,
+                    durationMs = so?.optLong("durationMs", 0L) ?: 0L,
+                    meanSpeed = so?.optDouble("meanSpeed", 0.0)?.toFloat() ?: 0f,
+                    maxSpeed = so?.optDouble("maxSpeed", 0.0)?.toFloat() ?: 0f,
+                    pathLength = so?.optDouble("pathLength", 0.0)?.toFloat() ?: 0f,
+                    displacement = so?.optDouble("displacement", 0.0)?.toFloat() ?: 0f,
+                    energy = f.energy
                 )
             }
         )
