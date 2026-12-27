@@ -77,7 +77,7 @@
             android:layout_marginTop="12dp"
             android:text="@string/start_test"
             app:icon="@drawable/ic_play"
-            app:iconTint="@color/text_primary" />
+            app:iconTint="@color/on_accent" />
 
         <!-- Result card -->
         <com.google.android.material.card.MaterialCardView

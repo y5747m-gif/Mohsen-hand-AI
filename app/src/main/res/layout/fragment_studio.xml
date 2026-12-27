@@ -111,7 +111,7 @@
             android:layout_marginTop="10dp"
             android:text="@string/start_recording"
             app:icon="@drawable/ic_camera"
-            app:iconTint="@color/text_primary" />
+            app:iconTint="@color/on_accent" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/analyze_button"
@@ -177,7 +177,7 @@
             android:layout_marginTop="14dp"
             android:text="@string/save_gesture"
             app:icon="@drawable/ic_check"
-            app:iconTint="@color/text_primary" />
+            app:iconTint="@color/on_accent" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/assign_button"
