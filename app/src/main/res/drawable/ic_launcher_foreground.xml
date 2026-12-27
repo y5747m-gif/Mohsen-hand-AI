@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Focus-frame corners -->
+    <path android:strokeColor="#FF4F8CFF" android:strokeWidth="5"
+        android:fillColor="#00000000"
+        android:pathData="M30,40V30h10M78,30h10v10M88,68v10H78M30,78H20V68"/>
+    <!-- Stick figure -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,32c3.3,0 6,2.7 6,6s-2.7,6 -6,6 -6,-2.7 -6,-6 2.7,-6 6,-6z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M53,44h2.5l1,17h-4.5l1,-17z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M40,52c4,-2 9,-3 13,-3c4,0 9,1 13,3l1,3c-4,-2.4 -9,-3.4 -13,-3.4c-4.6,0 -9.4,1.2 -13.6,3.6L40,52z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M44,61h20l2,14c-7,-2 -13,-2 -20,0l-2,-14z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M46,75h3l3,12l-6,6l2,2l7,-7l3,-13l1,-0.5l-1,15l-8,12l2,2l9,-13l2,-18h2l2,18l9,13l2,-2l-8,-12l-1,-15l-1,0.5l3,13l7,7l2,-2l-6,-6l3,-12h3l-3,14l6,7l-4,3l-9,-14h-8l-9,14l-4,-3l6,-7z"/>
+</vector>

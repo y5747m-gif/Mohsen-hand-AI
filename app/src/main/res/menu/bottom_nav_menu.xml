@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/libraryFragment"
+        android:icon="@drawable/ic_library"
+        android:title="@string/nav_library" />
+    <item
+        android:id="@+id/studioFragment"
+        android:icon="@drawable/ic_hand"
+        android:title="@string/nav_studio" />
+    <item
+        android:id="@+id/testingLabFragment"
+        android:icon="@drawable/ic_science"
+        android:title="@string/nav_lab" />
+    <item
+        android:id="@+id/sequencesFragment"
+        android:icon="@drawable/ic_sequence"
+        android:title="@string/nav_sequences" />
+    <item
+        android:id="@+id/settingsFragment"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/nav_settings" />
+</menu>

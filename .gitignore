@@ -1,0 +1,27 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+app/.cxx/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Captured audio / screenshots
+captures/
+
+# Keystore files must never be committed
+*.jks
+*.keystore
+keystore.properties
+
+# Build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# OS / editor
+Thumbs.db

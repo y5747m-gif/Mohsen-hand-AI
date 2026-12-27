@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FF4F8CFF</color>
+    <color name="accent_dark">#FF2F6BE0</color>
+    <color name="accent_purple">#FF9C6BFF</color>
+    <color name="bg">#FF0E1116</color>
+    <color name="surface">#FF171B22</color>
+    <color name="surface_alt">#FF1F242D</color>
+    <color name="text_primary">#FFF2F5F9</color>
+    <color name="text_secondary">#FF9AA4B2</color>
+    <color name="success">#FF4ADE80</color>
+    <color name="danger">#FFFF6B6B</color>
+    <color name="warning">#FFFFD166</color>
+    <color name="ic_launcher_background">#FF0E1116</color>
+</resources>
