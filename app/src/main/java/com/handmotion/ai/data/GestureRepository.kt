@@ -1,6 +1,7 @@
 package com.handmotion.ai.data
 
 import android.content.Context
+import com.handmotion.ai.data.db.Converters
 import com.handmotion.ai.data.db.GestureEntity
 import com.handmotion.ai.data.db.GestureSampleEntity
 import com.handmotion.ai.data.db.HandMotionDatabase

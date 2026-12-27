@@ -25,6 +25,13 @@ class HandLandmarkDetector(
 ) {
     private var landmarker: HandLandmarker? = null
 
+    /**
+     * Timestamp of the most recently submitted frame. MediaPipe 0.10.14's `MPImage`
+     * does not expose its timestamp publicly, so we track the value we pass to
+     * [HandLandmarker.detectAsync] and reuse it in the result listener.
+     */
+    @Volatile private var lastTimestampMs: Long = 0L
+
     init {
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath("hand_landmarker.task")
@@ -38,7 +45,7 @@ class HandLandmarkDetector(
             .setMinHandDetectionConfidence(0.5f)
             .setMinHandPresenceConfidence(0.5f)
             .setMinTrackingConfidence(0.5f)
-            .setResultListener { result: HandLandmarkerResult, inputImage ->
+            .setResultListener { result: HandLandmarkerResult, _ ->
                 val hands = result.landmarks()
                 val frame = if (hands.isEmpty()) {
                     null
@@ -47,12 +54,12 @@ class HandLandmarkDetector(
                     HandFrame(
                         landmarks = lm.map { LandmarkPoint(it.x(), it.y(), it.z()) },
                         handedness = result.handedness().firstOrNull()?.firstOrNull()?.categoryName() ?: "",
-                        timestampMs = inputImage.timestamp
+                        timestampMs = lastTimestampMs
                     )
                 }
                 onResult(frame)
             }
-            .setErrorListener { error -> onResult(null) }
+            .setErrorListener { onResult(null) }
             .build()
 
         landmarker = HandLandmarker.createFromOptions(context, options)
@@ -60,6 +67,7 @@ class HandLandmarkDetector(
 
     /** Feed one camera frame (already rotated to match sensor orientation). */
     fun detect(bitmap: Bitmap, timestampMs: Long) {
+        lastTimestampMs = timestampMs
         val image = BitmapImageBuilder(bitmap).build()
         landmarker?.detectAsync(image, timestampMs)
     }
