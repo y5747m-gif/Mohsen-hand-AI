@@ -87,6 +87,10 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/eyeguard.html")
     }
 
+    // Compatibility stubs for legacy SettingsFragment references
+    fun pickExportFile() {}
+    fun pickImportFile() {}
+
     override fun onDestroy() {
         webView.destroy()
         super.onDestroy()
