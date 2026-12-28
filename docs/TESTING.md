@@ -136,7 +136,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Back/Home/scroll does nothing | Enable the HandMotion accessibility service |
 | Brightness does nothing | Grant "Modify system settings" |
 | No floating feedback | Grant "Display over other apps" |
-| Service stops when the app is swiped away | Disable battery optimisation for HandMotion AI |
+| Service stops when the app is swiped away | The app now restarts recognition automatically (watchdog). If it still stops, open Settings → **Background protection** and disable battery optimization, and allow **Auto-start** for the app |
 | Screenshot action does nothing | Android 12+ and the HandMotion accessibility service enabled (Settings → Accessibility) |
 | A quick gesture never fires | Hold the pose a little longer (Settings → hold time also applies), and check the live pose chip reads that pose |
 | A quick gesture fires twice | It fires once per hold by design — fully release the pose (open the hand or drop it out of frame) between repetitions |

@@ -152,11 +152,17 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> {
+                RecognitionWatchdog.disarm(this)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE -> {
-                if (RecognitionBus.state.value.serviceRunning) stopSelf() else startRecognition()
+                if (RecognitionBus.state.value.serviceRunning) {
+                    RecognitionWatchdog.disarm(this)
+                    stopSelf()
+                } else {
+                    startRecognition()
+                }
                 return START_STICKY
             }
         }
@@ -174,14 +180,19 @@ class RecognitionService : LifecycleService(), HandCameraController.Listener {
             RecognitionBus.update {
                 it.copy(errorMessage = "Camera permission is required for gesture recognition")
             }
+            RecognitionWatchdog.disarm(this)
             stopSelf()
             return
         }
         if (!startForegroundCompat()) {
+            RecognitionWatchdog.disarm(this)
             stopSelf()
             return
         }
         startCamera()
+        // Keep the service alive across process kills: the watchdog restarts it
+        // whenever the system or a battery optimizer stops it while enabled.
+        RecognitionWatchdog.arm(this)
         RecognitionBus.update { it.copy(serviceRunning = true, errorMessage = "") }
     }
 
