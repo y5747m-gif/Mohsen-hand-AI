@@ -18,9 +18,8 @@ data class HandFrame(
     val handedness: String,
     val timestampMs: Long
 ) {
-    init {
-        require(landmarks.size == 21) { "MediaPipe hands have exactly 21 landmarks, got ${landmarks.size}" }
-    }
+    /** True when this frame has the 21 MediaPipe hand landmarks. */
+    val isValid: Boolean get() = landmarks.size == 21
 }
 
 /**

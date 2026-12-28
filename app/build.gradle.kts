@@ -15,11 +15,18 @@ android {
         applicationId = "com.handmotion.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+
+        // Phone ABIs only: drops emulator x86 libs (MediaPipe is large) so the APK
+        // stays a real Android package that PackageManager can parse, and 32-bit
+        // ARM phones are not marked incompatible.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     // Release signing: uses a real keystore when KEYSTORE_FILE / KEYSTORE_PASSWORD /
@@ -51,6 +58,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -59,6 +68,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            isDebuggable = true
         }
     }
 
@@ -71,8 +81,18 @@ android {
     buildFeatures { viewBinding = true }
 
     packaging {
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-        jniLibs { useLegacyPackaging = true }
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/INDEX.LIST"
+        }
+        // Uncompressed, 16 KB zip-aligned native libs (AGP 8.5.1+). Required on
+        // Android 15 16 KB-page devices; compressed/legacy packaging made those
+        // phones refuse the APK or fail to load MediaPipe.
+        jniLibs {
+            useLegacyPackaging = false
+            pickFirsts += setOf("**/libc++_shared.so")
+        }
     }
 }
 

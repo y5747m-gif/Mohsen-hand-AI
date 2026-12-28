@@ -138,6 +138,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+The website download must be a **real APK** (about 20–35 MB) from GitHub Releases. A tiny HTML file saved as `.apk` makes Android refuse the package (*problem parsing the package* / *app not compatible*). If Play Protect warns on sideload, choose **Install anyway**.
+
 First launch asks for the **camera** permission (required). Granting
 **Display over other apps**, **Accessibility**, and **Modify system settings** is optional
 but unlocks the overlay feedback, the Back/Home/scroll actions, and brightness control.

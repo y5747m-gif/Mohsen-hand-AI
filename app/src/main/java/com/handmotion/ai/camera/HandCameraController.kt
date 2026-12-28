@@ -287,10 +287,19 @@ class HandCameraController(private val context: Context) {
                 }
             )
         }
+        if (detector?.isReady != true) {
+            Log.e(TAG, "Hand landmarker could not be created")
+            mainHandler.post {
+                listener?.onError(
+                    "Hand tracker failed to start on this device. Update the app or reboot the phone."
+                )
+            }
+        }
     }
 
     private fun dispatchFrame(frame: HandFrame?) {
-        val mirrored = if (frame != null && mirror) mirrorFrame(frame) else frame
+        val valid = frame?.takeIf { it.isValid }
+        val mirrored = if (valid != null && mirror) mirrorFrame(valid) else valid
         handPresent = mirrored != null
         mainHandler.post { listener?.onHandFrame(mirrored) }
     }

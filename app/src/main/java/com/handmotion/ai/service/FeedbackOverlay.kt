@@ -18,6 +18,7 @@ class FeedbackOverlay(private val context: Context) {
 
     private var view: TextView? = null
     private var windowManager: WindowManager? = null
+    private val hideRunnable = Runnable { hide() }
 
     fun show(text: String, color: Int) {
         if (!Settings.canDrawOverlays(context)) return
@@ -30,6 +31,7 @@ class FeedbackOverlay(private val context: Context) {
                     textSize = 18f
                     setTextColor(0xFFFFFFFF.toInt())
                     this.text = text
+                    setBackgroundColor(if (color == 0) 0xCC111111.toInt() else color)
                 }
                 val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -50,20 +52,24 @@ class FeedbackOverlay(private val context: Context) {
                 view = tv
             } else {
                 view?.text = text
+                view?.setBackgroundColor(if (color == 0) 0xCC111111.toInt() else color)
             }
+            view?.removeCallbacks(hideRunnable)
             view?.visibility = View.VISIBLE
-            view?.postDelayed({ hide() }, 1200)
+            view?.postDelayed(hideRunnable, 1200)
         } catch (e: Exception) {
             // Overlay permission can be revoked at any time; ignore.
         }
     }
 
     fun hide() {
+        view?.removeCallbacks(hideRunnable)
         view?.visibility = View.GONE
     }
 
     fun release() {
         try {
+            view?.removeCallbacks(hideRunnable)
             view?.let { windowManager?.removeView(it) }
         } catch (e: Exception) {
             // already detached

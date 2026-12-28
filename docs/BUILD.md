@@ -26,6 +26,8 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 
 Output: `app/build/outputs/apk/release/app-release.apk`
 
+The website download button points at GitHub Releases (`app-release.apk`), **not** at a same-origin URL with a `download` attribute. A 302 HTML body saved as `.apk` is the usual reason Android reports *There was a problem parsing the package* / *the app is not compatible*.
+
 Android Studio: **File → Open** the repository folder, wait for Gradle sync, then
 **Run → Run 'app'**.
 
