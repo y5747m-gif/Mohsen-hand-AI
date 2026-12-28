@@ -132,6 +132,12 @@
     <string name="settings_overlay">Display over other apps</string>
     <string name="settings_accessibility">Accessibility service</string>
     <string name="settings_write_settings">Modify system settings (brightness)</string>
+    <string name="settings_background_protection">Background protection</string>
+    <string name="settings_battery_optimization">Disable battery optimization</string>
+    <string name="settings_battery_optimization_on">Battery optimization is disabled — recognition can run in the background</string>
+    <string name="settings_battery_optimization_off">Battery optimization is on — the system may kill recognition when you leave the app. Tap to disable.</string>
+    <string name="settings_autostart">Auto-start permission</string>
+    <string name="settings_autostart_hint">Some phones block background apps. If recognition stops when you leave the app, allow auto-start here.</string>
     <string name="settings_recognition">Recognition</string>
     <string name="settings_default_threshold">Default confidence threshold</string>
     <string name="settings_hold_time">Hold-to-confirm time (ms)</string>

@@ -31,6 +31,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Watchdog alarm that restarts the recognition service after a process kill -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Exempt the app from battery optimization so the background recognition
+         service is not killed by the system or OEM power managers -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Brightness control via Settings.System.SCREEN_BRIGHTNESS -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
@@ -120,6 +127,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Watchdog: restarts the recognition service when the system or a battery
+             optimizer kills the app process while recognition is enabled. -->
+        <receiver
+            android:name=".service.WatchdogReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.handmotion.ai.WATCHDOG" />
             </intent-filter>
         </receiver>
 

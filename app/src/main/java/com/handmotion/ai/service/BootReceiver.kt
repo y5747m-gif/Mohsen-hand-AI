@@ -35,9 +35,19 @@ class BootReceiver : BroadcastReceiver() {
                 if (settings.serviceEnabled.first()) {
                     // Android 12+ may refuse a camera foreground service from the
                     // background (right after boot). Never let that crash the app.
-                    ContextCompat.startForegroundService(
-                        appContext, Intent(appContext, RecognitionService::class.java)
-                    )
+                    try {
+                        ContextCompat.startForegroundService(
+                            appContext, Intent(appContext, RecognitionService::class.java)
+                        )
+                    } catch (t: Throwable) {
+                        // If the start itself is blocked, keep the watchdog armed so
+                        // the service is retried on the next wake-up.
+                        Log.w(TAG, "Boot start blocked, arming watchdog", t)
+                        RecognitionWatchdog.arm(appContext)
+                    }
+                    // Belt and braces: make sure the watchdog is running even if the
+                    // service start above succeeds.
+                    RecognitionWatchdog.arm(appContext)
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "Could not restart recognition after boot", t)

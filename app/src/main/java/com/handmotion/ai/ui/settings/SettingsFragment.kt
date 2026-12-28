@@ -1,5 +1,6 @@
 package com.handmotion.ai.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -74,6 +75,59 @@ class SettingsFragment : Fragment() {
                 data = android.net.Uri.fromParts("package", requireContext().packageName, null)
             })
         }
+
+        // Background protection: battery optimization exemption + auto-start.
+        binding.batteryOptimization.setOnClickListener {
+            val pm = requireContext().getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (pm.isIgnoringBatteryOptimizations(requireContext().packageName)) {
+                binding.batteryOptimizationStatus.text =
+                    getString(R.string.settings_battery_optimization_on)
+            } else {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = android.net.Uri.parse("package:${requireContext().packageName}")
+                }
+                try {
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    // Some OEMs hide the dialog; fall back to the app's battery page.
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+        }
+
+        binding.autostart.setOnClickListener {
+            // No public API for auto-start; open the manufacturer's auto-start page
+            // where one exists, otherwise the app details page (manual step).
+            val context = requireContext()
+            val candidates = listOf(
+                "com.miui.securitycenter.MainActivity",          // Xiaomi / POCO / Redmi
+                "com.coloros.safecenter.MainActivity",           // OPPO / Realme / OnePlus
+                "com.vivo.safecenter.MainActivity",              // vivo
+                "com.hihonor.safecenter.MainActivity"            // Honor
+            )
+            var opened = false
+            for (activity in candidates) {
+                val intent = Intent(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (intent.resolveActivity(context.packageManager) != null) {
+                    try {
+                        startActivity(intent)
+                        opened = true
+                        break
+                    } catch (e: Exception) {
+                        // try the next candidate
+                    }
+                }
+            }
+            if (!opened) {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = android.net.Uri.fromParts("package", context.packageName, null)
+                    }
+                )
+            }
+        }
+
+        updateBatteryOptimizationStatus()
 
         binding.thresholdSlider.configureRange(0.5f, 0.99f, 0.01f, 0.85f)
         binding.thresholdSlider.addOnChangeListener { _, value, _ ->
@@ -159,6 +213,26 @@ class SettingsFragment : Fragment() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-check after returning from the battery-optimization dialog.
+        updateBatteryOptimizationStatus()
+    }
+
+    private fun updateBatteryOptimizationStatus() {
+        try {
+            val pm = requireContext().getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            val ignoring = pm.isIgnoringBatteryOptimizations(requireContext().packageName)
+            binding.batteryOptimizationStatus.text = getString(
+                if (ignoring) R.string.settings_battery_optimization_on
+                else R.string.settings_battery_optimization_off
+            )
+        } catch (e: Exception) {
+            binding.batteryOptimizationStatus.text =
+                getString(R.string.settings_battery_optimization_off)
         }
     }
 
