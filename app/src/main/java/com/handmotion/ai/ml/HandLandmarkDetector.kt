@@ -102,14 +102,28 @@ class HandLandmarkDetector(
     }
 
     private fun publish(result: HandLandmarkerResult) {
-        val hands = result.landmarks()
+        val hands = try {
+            result.landmarks()
+        } catch (t: Throwable) {
+            Log.w(TAG, "landmarks() failed", t)
+            onResult(null)
+            return
+        }
         val frame = if (hands.isEmpty()) {
             null
         } else {
             val lm = hands[0]
+            if (lm.size != 21) {
+                onResult(null)
+                return
+            }
             HandFrame(
                 landmarks = lm.map { LandmarkPoint(it.x(), it.y(), it.z()) },
-                handedness = result.handedness().firstOrNull()?.firstOrNull()?.categoryName() ?: "",
+                handedness = try {
+                    result.handedness().firstOrNull()?.firstOrNull()?.categoryName() ?: ""
+                } catch (t: Throwable) {
+                    ""
+                },
                 timestampMs = lastTimestampMs
             )
         }
@@ -154,14 +168,9 @@ class HandLandmarkDetector(
         }
     }
 
-    /** Feed a static bitmap (used by the Testing Lab import path). */
+    /** Feed a static bitmap through the live-stream pipeline (same running mode). */
     fun detectStatic(bitmap: Bitmap) {
-        val detector = landmarker ?: return
-        try {
-            detector.detect(BitmapImageBuilder(bitmap).build())
-        } catch (t: Throwable) {
-            Log.w(TAG, "detect failed", t)
-        }
+        detect(bitmap, lastTimestampMs + 1L)
     }
 
     fun close() {

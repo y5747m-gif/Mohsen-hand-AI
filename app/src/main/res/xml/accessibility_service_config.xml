@@ -12,5 +12,4 @@
     android:canPerformGestures="true"
     android:canTakeScreenshot="true"
     android:description="@string/accessibility_service_description"
-    android:packageNames=""
     android:settingsActivity="com.handmotion.ai.ui.MainActivity" />

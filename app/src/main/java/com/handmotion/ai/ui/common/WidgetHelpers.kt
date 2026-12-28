@@ -30,8 +30,15 @@ class SimpleTextWatcher(private val onChange: (String) -> Unit) : TextWatcher {
  * conventions that differ between Material versions.
  */
 fun Slider.configureRange(from: Float, to: Float, step: Float, value: Float) {
-    valueFrom = from
-    valueTo = to
-    stepSize = step
-    this.value = value.coerceIn(from, to)
+    val lo = minOf(from, to)
+    val hi = maxOf(from, to)
+    // Expand the range first so the current value never falls outside it —
+    // Material Slider throws IllegalStateException otherwise and crashes Settings.
+    if (hi > valueTo) valueTo = hi
+    if (lo < valueFrom) valueFrom = lo
+    valueFrom = lo
+    valueTo = hi
+    stepSize = 0f
+    this.value = value.coerceIn(lo, hi)
+    if (step > 0f) stepSize = step
 }

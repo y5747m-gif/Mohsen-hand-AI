@@ -225,20 +225,24 @@ object ActionExecutor {
 
     /** Looks up an installed launcher activity's package name (for the app picker). */
     fun launchableApps(context: Context): List<AppEntry> {
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(intent, 0)
-        val out = ArrayList<AppEntry>()
-        for (info in apps) {
-            val ai = info.activityInfo ?: continue
-            out.add(
-                AppEntry(
-                    packageName = ai.packageName,
-                    label = info.loadLabel(pm).toString()
+        return try {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = pm.queryIntentActivities(intent, 0)
+            val out = ArrayList<AppEntry>()
+            for (info in apps) {
+                val ai = info.activityInfo ?: continue
+                out.add(
+                    AppEntry(
+                        packageName = ai.packageName,
+                        label = info.loadLabel(pm).toString()
+                    )
                 )
-            )
+            }
+            out.sortedBy { it.label.lowercase() }
+        } catch (e: Exception) {
+            emptyList()
         }
-        return out.sortedBy { it.label.lowercase() }
     }
 
     data class AppEntry(val packageName: String, val label: String)

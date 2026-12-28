@@ -231,7 +231,11 @@ class StudioFragment : Fragment(), HandCameraController.Listener {
                 if (original != null && original != trimmed) {
                     vm.renameGesture(editGestureId, trimmed)
                 }
-                Toast.makeText(requireContext(), R.string.studio_saved, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.studio_saved, trimmed),
+                    Toast.LENGTH_SHORT
+                ).show()
                 findNavController().popBackStack()
             }
             return

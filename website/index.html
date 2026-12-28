@@ -150,9 +150,9 @@
         </div>
         <p class="hero-note">Android 8.0+ (API 26) · Recognition runs 100% on-device · No account, no network</p>
         <div class="cta-row">
-          <a class="btn btn-primary app-download" data-platform="android" href="/downloads/handmotion-ai.apk" download="HandMotion-AI.apk">تحميل التطبيق للاندرويد ⬇</a>
+          <a class="btn btn-primary app-download" data-platform="android" href="https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk" rel="noopener">تحميل التطبيق للاندرويد ⬇</a>
         </div>
-        <p class="hero-note" id="android-download-note">نسخة 1.2.0 · ملف APK · التحميل يبدأ مباشرة من موقعنا</p>
+        <p class="hero-note" id="android-download-note">نسخة 1.2.1 · ملف APK موقّع · أندرويد 8.0+</p>
         <p class="hero-note" id="unsupported-download-note" hidden>تطبيق HandMotion AI متاح حاليًا لأجهزة أندرويد (8.0+) فقط.</p>
       </div>
 
@@ -304,21 +304,21 @@
         <h2 class="section-title">حمّل تطبيق HandMotion AI</h2>
         <p class="section-sub">اضغط على زر التحميل وابدأ تنزيل ملف APK مباشرة، من غير المرور بصفحة GitHub.</p>
         <div class="cta-row">
-          <a class="btn btn-primary app-download" data-platform="android" href="/downloads/handmotion-ai.apk" download="HandMotion-AI.apk">تحميل التطبيق للاندرويد ⬇</a>
+          <a class="btn btn-primary app-download" data-platform="android" href="https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk" rel="noopener">تحميل التطبيق للاندرويد ⬇</a>
           <a class="btn btn-ghost" href="https://github.com/y5747m-gif/Mohsen-hand-AI" target="_blank" rel="noopener noreferrer">الكود المصدري على GitHub ↗</a>
         </div>
-        <p class="hero-note" id="android-download-version">نسخة 1.2.0 · حجم تقريبي 31 ميجابايت · يتطلب أندرويد 8.0 أو أحدث</p>
+        <p class="hero-note" id="android-download-version">نسخة 1.2.1 · ملف APK حقيقي من GitHub Releases · يتطلب أندرويد 8.0 أو أحدث</p>
         <p class="hero-note" id="android-download-unavailable" hidden>رابط التحميل غير متاح الآن. يرجى المحاولة مرة أخرى بعد قليل.</p>
         <p class="hero-note" id="unsupported-download-section-note" hidden>التطبيق متاح حاليًا لأجهزة أندرويد فقط. إذا كنت تتصفح من الكمبيوتر، افتح الموقع من هاتفك الأندرويد أو انقل ملف APK إليه.</p>
       </div>
       <div>
         <h2 class="section-title">طريقة التثبيت</h2>
         <ul class="check">
-          <li><b>١.</b> بعد انتهاء التنزيل، افتح ملف <code>HandMotion-AI.apk</code> من إشعار التحميل أو مجلد التنزيلات.</li>
-          <li><b>٢.</b> اسمح بتثبيت التطبيقات من المتصفح أو مدير الملفات إذا طلب النظام ذلك.</li>
-          <li><b>٣.</b> اضغط «تثبيت». عند أول تشغيل، اسمح بالكاميرا؛ أما الصلاحيات الاختيارية فتُفعّل عند الحاجة.</li>
+          <li><b>١.</b> بعد انتهاء التنزيل، تأكد أن الملف أكبر من حوالي 20 ميغابايت. ملف HTML صغير يعني أن التحميل فشل — أعد المحاولة.</li>
+          <li><b>٢.</b> افتح ملف <code>app-release.apk</code> من إشعار التحميل أو مجلد التنزيلات، واسمح بتثبيت التطبيقات من هذا المصدر.</li>
+          <li><b>٣.</b> اضغط «تثبيت». إذا ظهر Play Protect، اختر «تثبيت على أي حال» — التطبيق موقّع وليس من Play Store. عند أول تشغيل اسمح بالكاميرا.</li>
         </ul>
-        <p style="color:var(--muted);margin-top:20px">رابط التحميل موجود على موقعنا، وملف APK يُستضاف ويُحمَّل مباشرة من سيرفرات GitHub بدون فتح صفحة GitHub أو الذهاب إليها. يجب أن يكون رابط التحميل متاحًا على الموقع حتى يعمل التنزيل.</p>
+        <p style="color:var(--muted);margin-top:20px">التحميل يذهب مباشرة إلى ملف APK من GitHub Releases (ليس صفحة ويب). إذا قال أندرويد «حدثت مشكلة أثناء تحليل الحزمة» فالملف الذي نزل ليس APK صالحًا — احذفه وحمّل من جديد.</p>
       </div>
     </div>
   </section>
@@ -340,57 +340,63 @@
     'use strict';
     var links = Array.from(document.querySelectorAll('.app-download'));
     var isAndroid = /Android/i.test(navigator.userAgent);
+    var GITHUB_APK = 'https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk';
+    var GITHUB_API = 'https://api.github.com/repos/y5747m-gif/Mohsen-hand-AI/releases/latest';
 
     if (!isAndroid) {
-      links.forEach(function (link) { link.hidden = true; });
-      ['android-download-note', 'android-download-version', 'android-download-unavailable'].forEach(function (id) {
-        var element = document.getElementById(id);
-        if (element) element.hidden = true;
-      });
       ['unsupported-download-note', 'unsupported-download-section-note'].forEach(function (id) {
         var element = document.getElementById(id);
         if (element) element.hidden = false;
       });
-      return;
     }
 
-    function showUnavailable() {
+    function setApkUrl(url, version) {
       links.forEach(function (link) {
-        link.hidden = true;
-        link.removeAttribute('href');
+        link.hidden = false;
+        link.href = url;
+        // Never use the download attribute: a same-origin 302 would save HTML as
+        // HandMotion-AI.apk and Android would refuse to parse the package.
         link.removeAttribute('download');
-        link.setAttribute('role', 'link');
-        link.setAttribute('aria-disabled', 'true');
+        link.setAttribute('rel', 'noopener');
+        if (version) {
+          link.setAttribute('aria-label', 'تحميل تطبيق HandMotion AI للاندرويد، نسخة ' + version);
+        }
       });
-      ['android-download-note', 'android-download-version'].forEach(function (id) {
-        var element = document.getElementById(id);
-        if (element) element.hidden = true;
-      });
-      var message = document.getElementById('android-download-unavailable');
-      if (message) message.hidden = false;
     }
 
-    // Fetch the manifest before handing over the download URL; never redirect to GitHub.
-    fetch('/downloads/latest.json', { cache: 'no-store' })
+    function setVersionLabels(version) {
+      if (!version) return;
+      var note = document.getElementById('android-download-note');
+      var ver = document.getElementById('android-download-version');
+      if (note) note.textContent = 'نسخة ' + version + ' · ملف APK موقّع · أندرويد 8.0+';
+      if (ver) ver.textContent = 'نسخة ' + version + ' · ملف APK حقيقي من GitHub Releases · يتطلب أندرويد 8.0 أو أحدث';
+    }
+
+    setApkUrl(GITHUB_APK);
+
+    fetch(GITHUB_API, { cache: 'no-store' })
       .then(function (response) {
-        if (!response.ok) throw new Error('Download manifest unavailable');
+        if (!response.ok) throw new Error('GitHub API unavailable');
         return response.json();
       })
       .then(function (release) {
-        if (!release || release.platform !== 'android' ||
-            !Array.isArray(release.assets) || !release.assets.length ||
-            release.assets.some(function (asset) { return typeof asset !== 'string'; })) {
-          throw new Error('Invalid download manifest');
-        }
-        var downloadUrl = new URL('/downloads/handmotion-ai.apk', window.location.origin);
-        downloadUrl.searchParams.set('v', String(release.version || release.published_at || 'latest'));
-        links.forEach(function (link) {
-          link.href = downloadUrl.href;
-          link.setAttribute('download', 'HandMotion-AI.apk');
-          link.setAttribute('aria-label', 'تحميل تطبيق HandMotion AI للاندرويد، نسخة ' + (release.version || '1.0.0'));
+        var assets = release && Array.isArray(release.assets) ? release.assets : [];
+        var apk = assets.find(function (asset) {
+          return asset && asset.name === 'app-release.apk' && asset.browser_download_url;
         });
+        if (!apk) throw new Error('APK asset missing');
+        setApkUrl(apk.browser_download_url, release.name || release.tag_name);
       })
-      .catch(showUnavailable);
+      .catch(function () {
+        setApkUrl(GITHUB_APK);
+      });
+
+    fetch('/downloads/latest.json', { cache: 'no-store' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (manifest) {
+        if (manifest && manifest.version) setVersionLabels(manifest.version);
+      })
+      .catch(function () { /* labels already have a fallback */ });
   }());
 </script>
 </body>

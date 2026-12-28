@@ -11,6 +11,11 @@
       "source": "/downloads/handmotion-ai.apk",
       "destination": "https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk",
       "statusCode": 302
+    },
+    {
+      "source": "/downloads/HandMotion-AI.apk",
+      "destination": "https://github.com/y5747m-gif/Mohsen-hand-AI/releases/latest/download/app-release.apk",
+      "statusCode": 302
     }
   ]
 }

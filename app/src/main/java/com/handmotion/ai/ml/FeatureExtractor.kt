@@ -113,6 +113,7 @@ object FeatureExtractor {
      */
     fun extract(frames: List<HandFrame>): GestureFeatures? {
         if (frames.size < 5) return null
+        if (frames.any { it.landmarks.size != 21 }) return null
         val n = frames.size
         val t = SEQUENCE_FRAMES
 
@@ -243,7 +244,9 @@ object FeatureExtractor {
 
     /** Human-readable statistics for one recorded sample (Studio analysis step). */
     fun stats(frames: List<HandFrame>): SampleStats {
-        if (frames.isEmpty()) return SampleStats(0, 0, 0f, 0f, 0f, 0f, 0f)
+        if (frames.isEmpty() || frames.any { it.landmarks.size < 10 }) {
+            return SampleStats(0, 0, 0f, 0f, 0f, 0f, 0f)
+        }
         var path = 0f; var sum = 0f; var maxS = 0f
         for (i in 1 until frames.size) {
             val d = hypot(frames[i].landmarks[0].x - frames[i - 1].landmarks[0].x,
