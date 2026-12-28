@@ -88,7 +88,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Compatibility stubs for legacy SettingsFragment references
-    fun pickExportFile() {}
+    @Suppress("UNUSED_PARAMETER")
+    fun pickExportFile(suggestedName: String) {}
     fun pickImportFile() {}
 
     override fun onDestroy() {
