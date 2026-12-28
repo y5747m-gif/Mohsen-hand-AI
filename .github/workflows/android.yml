@@ -111,7 +111,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_id }}
-          name: Eye Guard (عين تانية) v${{ steps.version.outputs.name }} (build ${{ github.run_number }})
+          name: Yalla Ya Hashari (يلا يا حِشَري) v${{ steps.version.outputs.name }} (build ${{ github.run_number }})
           body: |
             Version ${{ steps.version.outputs.name }} (versionCode ${{ steps.version.outputs.code }}), built from commit ${{ github.sha }}.
             Download **app-release.apk** below and install it on your Android phone (Android 8.0+).

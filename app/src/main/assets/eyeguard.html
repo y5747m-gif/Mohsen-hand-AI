@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0F1115" />
-  <title>عين تانية - Eye Guard</title>
+  <title>يلا يا حِشَري - Yalla Ya Hashari</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -130,23 +130,136 @@
 
     .shield-messages {
       width: 100%;
-      max-width: 380px;
+      max-width: 360px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      padding: 14px;
+      border-radius: 20px;
+      background: rgba(11, 20, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .shield-msg {
-      background: rgba(26, 30, 39, 0.94);
-      border: 1.5px solid rgba(239, 68, 68, 0.65);
-      border-radius: 18px;
-      padding: 13px 16px;
-      font-size: 1rem;
-      font-weight: 800;
-      color: #FFFFFF;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      background: #202C33;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px 12px 4px 12px;
+      padding: 10px 13px 8px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #E9EDEF;
+      text-align: start;
+      align-self: flex-start;
+      max-width: 92%;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
       opacity: 0;
-      transform: translateY(14px) scale(0.96);
+      transform: translateY(10px) scale(0.98);
+    }
+
+    .shield-msg.out {
+      background: #005C4B;
+      border-radius: 12px 12px 12px 4px;
+      align-self: flex-end;
+    }
+
+    .shield-msg-sender {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #53BDEB;
+      margin-bottom: 2px;
+    }
+
+    .shield-msg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 0.66rem;
+      color: rgba(233, 237, 239, 0.65);
+      margin-top: 3px;
+    }
+
+    .wa-check {
+      color: #53BDEB;
+      font-size: 0.72rem;
+      letter-spacing: -1px;
+    }
+
+    /* Language Picker Modal */
+    .lang-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(9, 11, 16, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lang-modal.show {
+      display: flex;
+    }
+
+    .lang-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .lang-card h2 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .lang-card p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .lang-option {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--card-elevated);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .lang-option:hover, .lang-option:active {
+      border-color: var(--safe);
+      background: rgba(34, 197, 94, 0.14);
+    }
+
+    .lang-switch-btn {
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
     }
 
     body.mode-alert .shield-msg.show {
@@ -783,14 +896,44 @@
 <body class="shield-glass">
   <div class="screen-flash-border" aria-hidden="true"></div>
 
-  <!-- Full-Screen Privacy Shield Overlay -->
+  <!-- Language Picker Modal (first launch or manual switch) -->
+  <div class="lang-modal" id="langModal" role="dialog" aria-modal="true" aria-labelledby="langTitle">
+    <div class="lang-card">
+      <h2 id="langTitle">اختار اللغة / Choose Language</h2>
+      <p>يلا يا حِشَري • Yalla Ya Hashari</p>
+      <button class="lang-option" data-lang="arz" type="button">
+        <span>مصري (عامية)</span>
+        <span style="color:var(--safe);font-size:0.85rem;">🇪🇬</span>
+      </button>
+      <button class="lang-option" data-lang="ar" type="button">
+        <span>العربية الفصحى</span>
+        <span style="color:var(--safe);font-size:0.85rem;">AR</span>
+      </button>
+      <button class="lang-option" data-lang="en" type="button">
+        <span>English</span>
+        <span style="color:var(--safe);font-size:0.85rem;">EN</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Full-Screen Privacy Shield Overlay (WhatsApp-style bubbles) -->
   <div class="fullscreen-shield" id="fullscreenShield" role="alertdialog" aria-live="assertive">
-    <div class="shield-header">🚨 تم حجب الشاشة بالكامل!</div>
+    <div class="shield-header" id="shieldHeader">تم حجب الشاشة بالكامل</div>
     <div class="shield-messages" id="shieldMessages">
-      <div class="shield-msg">😠 في عين تانية باصة على الشاشة!</div>
-      <div class="shield-msg">😡 ابتعد يا متطفل! دي شاشة خاصة!</div>
-      <div class="shield-msg">🤬 غمّض عينك وبص في تليفونك!</div>
-      <div class="shield-msg">🚫 تم تفعيل الحماية الكاملة لخصوصية الشاشة</div>
+      <div class="shield-msg">
+        <span class="shield-msg-sender" data-sender>يلا يا حِشَري</span>
+        <span class="msg-body" data-msg="0">في عين تانية باصة على الشاشة دلوقتي 👀</span>
+        <span class="shield-msg-meta">الآن <span class="wa-check">✓✓</span></span>
+      </div>
+      <div class="shield-msg out">
+        <span class="msg-body" data-msg="1">ابعد يا حِشَري، دي شاشة خاصة 😠</span>
+        <span class="shield-msg-meta">الآن <span class="wa-check">✓✓</span></span>
+      </div>
+      <div class="shield-msg">
+        <span class="shield-msg-sender" data-sender>يلا يا حِشَري</span>
+        <span class="msg-body" data-msg="2">تم حجب المحتوى مؤقتاً لحد ما تبقى لوحدك 🔒</span>
+        <span class="shield-msg-meta">الآن <span class="wa-check">✓✓</span></span>
+      </div>
     </div>
     <button class="shield-dismiss-btn" id="dismissTestAlertBtn" type="button" style="display:none;">إيقاف التجربة</button>
   </div>
@@ -806,11 +949,14 @@
           </svg>
         </div>
         <div>
-          <h1>عين تانية - Eye Guard</h1>
-          <span>حماية خصوصية شاشتك بالذكاء الاصطناعي</span>
+          <h1 id="brandTitle">يلا يا حِشَري</h1>
+          <span id="brandSub">Yalla Ya Hashari • حماية خصوصية شاشتك</span>
         </div>
       </div>
-      <div class="badge-fps" id="fpsBadge">جاهز</div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="lang-switch-btn" id="openLangBtn" type="button">اللغة</button>
+        <div class="badge-fps" id="fpsBadge">جاهز</div>
+      </div>
     </header>
 
     <!-- Status Card -->
@@ -1535,6 +1681,134 @@
           clearShieldMessageTimers();
           setMode(state.running ? 'safe' : 'idle', state.running ? 1 : 0);
         });
+      }
+
+      // Multi-language support: Egyptian Arabic (arz), Standard Arabic (ar), English (en)
+      const I18N = {
+        arz: {
+          dir: 'rtl', lang: 'ar',
+          brandTitle: 'يلا يا حِشَري',
+          brandSub: 'Yalla Ya Hashari • حماية خصوصية شاشتك',
+          langBtn: 'اللغة',
+          fpsReady: 'جاهز',
+          idleText: 'دوس تشغيل عشان تبدأ الحماية',
+          idleSub: 'الكاميرا الأمامية بتشتغل على جهازك بس',
+          startBtn: 'تشغيل الحماية',
+          stopBtn: 'إيقاف الحماية',
+          calibBtn: 'ده وشي أنا (معايرة المالك)',
+          apkBtn: 'تحميل التطبيق للأندرويد (APK)',
+          shieldHeader: 'تم حجب الشاشة بالكامل',
+          sender: 'يلا يا حِشَري',
+          msgs: [
+            'في عين تانية باصة على الشاشة دلوقتي 👀',
+            'ابعد يا حِشَري، دي شاشة خاصة 😠',
+            'تم حجب المحتوى مؤقتاً لحد ما تبقى لوحدك 🔒'
+          ],
+          dismissBtn: 'إيقاف التجربة',
+          testBtn: 'تجربة الإنذار والبلور دلوقتي'
+        },
+        ar: {
+          dir: 'rtl', lang: 'ar',
+          brandTitle: 'يلا يا حِشَري',
+          brandSub: 'Yalla Ya Hashari • حماية خصوصية الشاشة',
+          langBtn: 'اللغة',
+          fpsReady: 'جاهز',
+          idleText: 'اضغط تشغيل لبدء الحماية',
+          idleSub: 'تعمل الكاميرا الأمامية على جهازك فقط',
+          startBtn: 'تشغيل الحماية',
+          stopBtn: 'إيقاف الحماية',
+          calibBtn: 'هذا وجهي (معايرة المالك)',
+          apkBtn: 'تحميل التطبيق لأندرويد (APK)',
+          shieldHeader: 'تم حجب الشاشة بالكامل',
+          sender: 'يلا يا حِشَري',
+          msgs: [
+            'تم رصد شخص آخر ينظر إلى الشاشة 👀',
+            'يرجى الابتعاد، هذه الشاشة خاصة 😠',
+            'تم حجب المحتوى مؤقتاً لحماية خصوصيتك 🔒'
+          ],
+          dismissBtn: 'إيقاف التجربة',
+          testBtn: 'تجربة الإنذار والتمويه الآن'
+        },
+        en: {
+          dir: 'ltr', lang: 'en',
+          brandTitle: 'Yalla Ya Hashari',
+          brandSub: 'يلا يا حِشَري • Screen Privacy Guard',
+          langBtn: 'Lang',
+          fpsReady: 'Ready',
+          idleText: 'Tap Start to enable protection',
+          idleSub: 'Front camera runs locally on your device only',
+          startBtn: 'Start Protection',
+          stopBtn: 'Stop Protection',
+          calibBtn: 'This is my face (Calibrate)',
+          apkBtn: 'Download Android App (APK)',
+          shieldHeader: 'Screen Fully Shielded',
+          sender: 'Yalla Ya Hashari',
+          msgs: [
+            'Someone else is looking at your screen 👀',
+            'Step back, this screen is private 😠',
+            'Content hidden until you are alone 🔒'
+          ],
+          dismissBtn: 'Stop Preview',
+          testBtn: 'Test Alarm & Blur Now'
+        }
+      };
+
+      const langModal = document.getElementById('langModal');
+      const openLangBtn = document.getElementById('openLangBtn');
+
+      function applyLanguage(code) {
+        const t = I18N[code] || I18N.arz;
+        document.documentElement.dir = t.dir;
+        document.documentElement.lang = t.lang;
+        document.getElementById('brandTitle').textContent = t.brandTitle;
+        document.getElementById('brandSub').textContent = t.brandSub;
+        openLangBtn.textContent = t.langBtn;
+        if (!state.running) {
+          fpsBadge.textContent = t.fpsReady;
+          statusText.textContent = t.idleText;
+          statusSub.textContent = t.idleSub;
+        }
+        toggleProtectText.textContent = state.running ? t.stopBtn : t.startBtn;
+        calibrateBtnText.textContent = t.calibBtn;
+        const apkSpan = document.querySelector('#downloadApkBtn span');
+        if (apkSpan) apkSpan.textContent = t.apkBtn;
+        const sh = document.getElementById('shieldHeader');
+        if (sh) sh.textContent = t.shieldHeader;
+        document.querySelectorAll('[data-sender]').forEach((el) => { el.textContent = t.sender; });
+        t.msgs.forEach((m, i) => {
+          const el = document.querySelector(`[data-msg="${i}"]`);
+          if (el) el.textContent = m;
+        });
+        if (dismissTestAlertBtn) dismissTestAlertBtn.textContent = t.dismissBtn;
+        const testSpan = testAlertBtn && testAlertBtn.querySelector('span');
+        if (testSpan) testSpan.textContent = t.testBtn;
+        try { localStorage.setItem('yyh_lang', code); } catch (_) {}
+      }
+
+      document.querySelectorAll('.lang-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          playClick();
+          applyLanguage(btn.dataset.lang);
+          langModal.classList.remove('show');
+        });
+      });
+
+      if (openLangBtn) {
+        openLangBtn.addEventListener('click', () => {
+          playClick();
+          langModal.classList.add('show');
+        });
+      }
+
+      try {
+        const savedLang = localStorage.getItem('yyh_lang');
+        if (savedLang && I18N[savedLang]) {
+          applyLanguage(savedLang);
+        } else {
+          langModal.classList.add('show');
+        }
+      } catch (_) {
+        langModal.classList.add('show');
       }
 
       // Demo Tabs
