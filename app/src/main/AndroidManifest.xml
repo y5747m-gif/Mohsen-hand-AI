@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Camera: hand landmark detection (Gesture Studio, Testing Lab, background recognition) -->
+    <!-- Camera: front camera face detection (Eye Guard) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- required=false so devices without a given camera/GLES variant are not marked
          "incompatible with your phone" by PackageManager / Play Protect. tools:replace
          wins over CameraX / MediaPipe library manifests that set required=true. -->
