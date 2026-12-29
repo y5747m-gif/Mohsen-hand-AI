@@ -22,6 +22,9 @@ import com.handmotion.ai.R
 import com.handmotion.ai.camera.CameraCoordinator
 import com.handmotion.ai.camera.FaceCameraController
 import com.handmotion.ai.ml.FaceFrame
+import com.handmotion.ai.ml.FaceInfo
+import com.handmotion.ai.ml.IntruderDirection
+import com.handmotion.ai.ml.directionFrom
 import com.handmotion.ai.ui.MainActivity
 
 /**
@@ -37,7 +40,9 @@ import com.handmotion.ai.ui.MainActivity
  * 2. treats the largest face as the owner (same rule as the web app);
  * 3. checks every other face with the same gaze geometry (nose vs. eye midpoint);
  * 4. reports the state on a floating pill over other apps (🛡️ آمن / ⚠️ تنبيه / 🚨 خطر)
- *    and beeps + vibrates on a real threat.
+ *    **including the intruder's direction relative to the owner** (خلفك · على يمينك ·
+ *    على يسارك · فوقك · أسفل منك), beeps + vibrates, and posts a direction-named
+ *    notification on a real threat.
  *
  * The camera is shared with the WebView UI through [CameraCoordinator]: while the app
  * screen is open the service releases the camera so the in-app preview works, and it
@@ -60,6 +65,8 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
     private var lastAlertBeepAt = 0L
     private var lastCameraAttemptAt = 0L
     private var lastStatusText = ""
+    private var lastAlertNotificationAt = 0L
+    private var lastAlertDirection: IntruderDirection? = null
 
     /** Polls the UI camera flag so the service yields/takes the camera automatically. */
     private val cameraSync = object : Runnable {
@@ -135,6 +142,9 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
         if (uiHasCamera && camera?.isRunning == true) {
             Log.d(TAG, "Releasing the camera to the app screen")
             stopCamera()
+            // The in-app screen shows its own status; a stale pill would lie.
+            overlay?.hide()
+            lastAlertDirection = null
         } else if (!uiHasCamera && camera?.isRunning != true) {
             startCamera()
         }
@@ -147,6 +157,9 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
     }
 
     override fun onStatus(status: FaceCameraController.CameraStatus) {
+        // While a threat (or its cooldown) is active the notification carries the
+        // threat + direction text — don't overwrite it with the routine status line.
+        if (System.currentTimeMillis() - lastThreatAt < THREAT_COOLDOWN_MS) return
         val text = if (status.running) {
             "🛡️ الحماية تعمل · ${status.faceCount} وجه · ${status.fps.toInt()} إطار/ث"
         } else {
@@ -172,19 +185,26 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
         if (faces.isEmpty()) {
             // No face in frame: keep the alert for the cooldown, then go safe.
             if (now - lastThreatAt < THREAT_COOLDOWN_MS) {
-                overlay?.show(EyeGuardOverlay.State.ALERT, 0)
+                overlay?.show(
+                    EyeGuardOverlay.State.ALERT, 0,
+                    lastAlertDirection?.labelAr
+                )
             } else {
                 overlay?.show(EyeGuardOverlay.State.SAFE, 0)
+                lastAlertDirection = null
             }
             return
         }
 
         // Owner = largest face (same rule as the web app).
         val ownerIdx = faces.indices.maxByOrNull { faces[it].area } ?: 0
-        val ownerArea = faces[ownerIdx].area.coerceAtLeast(0.0001f)
+        val owner = faces[ownerIdx]
+        val ownerArea = owner.area.coerceAtLeast(0.0001f)
 
-        var hasThreat = false
-        var hasNearby = false
+        var threatFace: FaceInfo? = null
+        var threatRatio = 0f
+        var nearbyFace: FaceInfo? = null
+        var nearbyRatio = 0f
 
         for (i in faces.indices) {
             if (i == ownerIdx) continue
@@ -192,29 +212,71 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
             val ratio = face.area / ownerArea
             // A very small/far second face is only a warning, not an alert.
             if (ratio < SMALL_FACE_RATIO) {
-                hasNearby = true
+                if (nearbyFace == null) {
+                    nearbyFace = face
+                    nearbyRatio = ratio
+                }
                 continue
             }
             if (face.isLookingAtScreen(yawLimit)) {
-                hasThreat = true
-            } else {
-                hasNearby = true
+                // Keep the most prominent threat (largest area) for the direction.
+                if (threatFace == null || face.area > threatFace!!.area) {
+                    threatFace = face
+                    threatRatio = ratio
+                }
+            } else if (nearbyFace == null) {
+                nearbyFace = face
+                nearbyRatio = ratio
             }
         }
 
+        fun directionLabel(face: FaceInfo, ratio: Float): Pair<IntruderDirection, String> {
+            val dir = face.directionFrom(owner, ratio)
+            val far = if (ratio < FAR_RATIO) " من بعيد" else ""
+            return dir to "${dir.labelAr}$far"
+        }
+
         when {
-            hasThreat -> {
+            threatFace != null -> {
                 lastThreatAt = now
-                overlay?.show(EyeGuardOverlay.State.ALERT, faces.size)
+                val (dir, label) = directionLabel(threatFace!!, threatRatio)
+                overlay?.show(EyeGuardOverlay.State.ALERT, faces.size, label)
                 alertUser(now)
+                notifyThreat(dir, label, now)
             }
             now - lastThreatAt < THREAT_COOLDOWN_MS -> {
-                // Hold the alert briefly after the threat disappears (web app parity).
-                overlay?.show(EyeGuardOverlay.State.ALERT, faces.size)
+                // Hold the alert briefly after the threat disappears (web app parity),
+                // keeping the last known direction on screen.
+                val held = lastAlertDirection
+                overlay?.show(
+                    EyeGuardOverlay.State.ALERT, faces.size,
+                    held?.labelAr
+                )
             }
-            hasNearby -> overlay?.show(EyeGuardOverlay.State.WARN, faces.size)
-            else -> overlay?.show(EyeGuardOverlay.State.SAFE, faces.size)
+            nearbyFace != null -> {
+                val (_, label) = directionLabel(nearbyFace!!, nearbyRatio)
+                overlay?.show(EyeGuardOverlay.State.WARN, faces.size, label)
+                lastAlertDirection = null
+            }
+            else -> {
+                overlay?.show(EyeGuardOverlay.State.SAFE, faces.size)
+                lastAlertDirection = null
+            }
         }
+    }
+
+    /**
+     * Posts a heads-up threat notification naming the intruder's direction.
+     * Throttled: at most once per [ALERT_NOTIFICATION_MS], or immediately when the
+     * direction changes — the pill already carries the live state.
+     */
+    private fun notifyThreat(direction: IntruderDirection, label: String, now: Long) {
+        val directionChanged = direction != lastAlertDirection
+        lastAlertDirection = direction
+        if (!directionChanged && now - lastAlertNotificationAt < ALERT_NOTIFICATION_MS) return
+        lastAlertNotificationAt = now
+        lastStatusText = ""
+        updateNotification("🚨 متطفل $label ينظر إلى شاشتك — ${direction.labelEn}")
     }
 
     /** Beep + vibrate on a real threat, throttled so it does not buzz non-stop. */
@@ -271,9 +333,9 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.notification_channel_name),
+                getString(R.string.eyeguard_channel_name),
                 NotificationManager.IMPORTANCE_LOW
-            ).apply { description = getString(R.string.notification_channel_description) }
+            ).apply { description = getString(R.string.eyeguard_channel_description) }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -288,11 +350,11 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.notification_title))
+            .setContentTitle(getString(R.string.eyeguard_notification_title))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_hand)
             .setContentIntent(open)
-            .addAction(R.drawable.ic_hand, getString(R.string.action_stop), stop)
+            .addAction(R.drawable.ic_hand, getString(R.string.eyeguard_action_stop), stop)
             .setOngoing(true)
             .build()
     }
@@ -344,6 +406,12 @@ class EyeGuardService : LifecycleService(), FaceCameraController.Listener {
 
         /** A second face smaller than this fraction of the owner is only a warning. */
         const val SMALL_FACE_RATIO = 0.10f
+
+        /** A face smaller than this fraction of the owner counts as "far away". */
+        const val FAR_RATIO = 0.35f
+
+        /** Minimum gap between threat notifications with an unchanged direction. */
+        const val ALERT_NOTIFICATION_MS = 8_000L
 
         fun start(context: Context) {
             val intent = Intent(context, EyeGuardService::class.java)

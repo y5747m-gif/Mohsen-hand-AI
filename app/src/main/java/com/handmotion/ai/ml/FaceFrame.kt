@@ -43,3 +43,65 @@ data class FaceFrame(
     val faces: List<FaceInfo>,
     val timestampMs: Long
 )
+
+/**
+ * Where an intruder sits **relative to the owner**, from the owner's own point of view
+ * (what the owner would say out loud: "ورايا على يميني" — "behind me, on my right").
+ *
+ * The camera frame is a raw front-sensor image (upright, **not** mirrored), so the
+ * image axes map to the owner like this:
+ * * image +x (right side of the picture) = owner's **left**;
+ * * image −x = owner's **right**;
+ * * image −y (higher in the picture) = **above** the owner;
+ * * image +y = **below** the owner;
+ * * a face centred on the owner and noticeably smaller/farther reads as **behind**.
+ */
+enum class IntruderDirection(val labelAr: String, val labelEn: String) {
+    BEHIND("خلفك", "behind you"),
+    RIGHT("على يمينك", "on your right"),
+    LEFT("على يسارك", "on your left"),
+    ABOVE("فوقك", "above you"),
+    BELOW("أسفل منك", "below you");
+
+    /** Arabic phrase for the overlay / alert, e.g. "🚨 متطفل على يمينك". */
+    fun alertAr(): String = "متطفل $labelAr"
+}
+
+/**
+ * Computes the [IntruderDirection] of this face relative to [owner].
+ *
+ * @param areaRatio this face's area ÷ the owner's area. A much smaller face centred
+ *   on the owner is almost certainly behind them (peeking over a shoulder), while a
+ *   smaller face off to one side is someone standing farther away on that side.
+ */
+fun FaceInfo.directionFrom(owner: FaceInfo, areaRatio: Float): IntruderDirection {
+    val dx = cx - owner.cx // image coords: +x = picture right = owner's left
+    val dy = cy - owner.cy // image coords: +y = picture down
+    val adx = kotlin.math.abs(dx)
+    val ady = kotlin.math.abs(dy)
+
+    // Centred on the owner → directly behind them.
+    if (adx < BEHIND_CENTER_X && ady < BEHIND_CENTER_Y) return IntruderDirection.BEHIND
+    // Smaller (farther) face near the owner's centre-line, not below → behind /
+    // over-the-shoulder, even if slightly higher in the picture.
+    if (areaRatio < FAR_RATIO && adx < BEHIND_OFFAXIS_X && dy < 0.02f) {
+        return IntruderDirection.BEHIND
+    }
+    return if (adx >= ady) {
+        if (dx > 0f) IntruderDirection.LEFT else IntruderDirection.RIGHT
+    } else {
+        if (dy < 0f) IntruderDirection.ABOVE else IntruderDirection.BELOW
+    }
+}
+
+/** |dx| below this (normalized) counts as "centred on the owner". */
+private const val BEHIND_CENTER_X = 0.08f
+
+/** |dy| below this (normalized) counts as "centred on the owner". */
+private const val BEHIND_CENTER_Y = 0.10f
+
+/** Off-axis tolerance for the farther-face-is-behind heuristic. */
+private const val BEHIND_OFFAXIS_X = 0.13f
+
+/** Area ratio below which a face counts as noticeably farther than the owner. */
+private const val FAR_RATIO = 0.45f

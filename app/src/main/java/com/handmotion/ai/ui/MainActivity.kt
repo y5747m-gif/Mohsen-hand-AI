@@ -53,6 +53,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingPermissionRequest: PermissionRequest? = null
     private var protectionOn = false
 
+    /**
+     * True while the user asked for background protection but a permission round-trip
+     * (overlay settings screen / notification dialog) is still in flight. The start
+     * is completed from [onResume] / the notification callback once every permission
+     * is in place — without this, returning from the overlay settings screen would
+     * silently drop the user's request.
+     */
+    private var pendingProtectionStart = false
+
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -69,9 +78,14 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) {
         // The foreground-service notification is required on Android 13+; if the user
-        // refuses, the service still runs but the system may kill it sooner. We start
-        // the service either way and let the battery-exemption prompt do the rest.
-        refreshProtectionUi()
+        // refuses, the service still runs but the system may kill it sooner. Either way
+        // the pending protection start (if any) continues from here.
+        if (pendingProtectionStart) {
+            pendingProtectionStart = false
+            finishProtectionStart()
+        } else {
+            refreshProtectionUi()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -191,6 +205,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!Settings.canDrawOverlays(this)) {
+            // Remember the request: onResume completes the start once the user grants
+            // the "display over other apps" permission in system settings.
+            pendingProtectionStart = true
             startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
                     data = Uri.parse("package:$packageName")
@@ -202,13 +219,44 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
+            pendingProtectionStart = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
         }
+        finishProtectionStart()
+    }
+
+    /** Final step of turning protection on: every permission is in place. */
+    private fun finishProtectionStart() {
         requestBatteryExemption()
         protectionOn = true
         EyeGuardService.start(this)
         lifecycleScope.launch { settings.setEyeGuardEnabled(true) }
         refreshProtectionUi()
+    }
+
+    /** Completes a permission-deferred protection start when everything is granted. */
+    private fun tryPendingProtectionStart() {
+        if (!pendingProtectionStart) return
+        val cameraOk = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!cameraOk || !Settings.canDrawOverlays(this)) {
+            // Still missing something (user backed out of system settings): drop the
+            // deferred request so protection never starts by surprise later.
+            pendingProtectionStart = false
+            refreshProtectionUi()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        pendingProtectionStart = false
+        finishProtectionStart()
     }
 
     /** Asks the system to ignore battery optimizations for this app (best effort). */
@@ -240,9 +288,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        try {
+            webView.onResume()
+        } catch (t: Throwable) {
+            // Never let a WebView hiccup block the permission/camera hand-over below.
+        }
         // The WebView preview owns the camera while this screen is open; the
         // background service releases it so getUserMedia does not fail.
         CameraCoordinator.acquireUiCamera()
+        // Returning from the overlay-permission settings screen (or re-opening the
+        // app) completes a deferred protection start.
+        tryPendingProtectionStart()
     }
 
     override fun onPause() {
@@ -252,6 +308,9 @@ class MainActivity : AppCompatActivity() {
             webView.evaluateJavascript(
                 "if (typeof stopProtection === 'function') stopProtection(false);", null
             )
+            // Pause JS timers / rendering now that the stop call is dispatched, so the
+            // page stops burning CPU (and holding the camera) in the background.
+            webView.onPause()
         } catch (t: Throwable) {
             // WebView may already be gone; the service retries the camera anyway.
         }

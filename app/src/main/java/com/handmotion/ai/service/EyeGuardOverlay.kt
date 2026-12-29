@@ -15,7 +15,9 @@ import android.widget.TextView
  * Shows the protection state at a glance while the user is in any other app:
  * * 🛡️ **آمن** (green) — no one is looking at the screen;
  * * ⚠️ **تنبيه** (amber) — another face is nearby but not looking at the screen;
- * * 🚨 **خطر** (red) — someone else is looking at the screen right now.
+ * * 🚨 **خطر** (red) — someone else is looking at the screen right now, including
+ *   **where they are** relative to the owner (خلفك / على يمينك / على يسارك / فوقك /
+ *   أسفل منك) so the owner knows which way to turn without looking away from the screen.
  *
  * Requires the "Display over other apps" permission; when it is not granted the
  * service still protects (sound + vibration) and simply skips the pill.
@@ -28,10 +30,14 @@ class EyeGuardOverlay(private val context: Context) {
     private var windowManager: WindowManager? = null
     private var currentState: State? = null
 
-    fun show(state: State, faceCount: Int) {
+    /**
+     * @param directionLabel Arabic intruder position relative to the owner
+     *   (e.g. "على يمينك"); null when no direction applies.
+     */
+    fun show(state: State, faceCount: Int, directionLabel: String? = null) {
         if (!Settings.canDrawOverlays(context)) return
         if (state == currentState && view != null) {
-            updateText(state, faceCount)
+            updateText(state, faceCount, directionLabel)
             return
         }
         currentState = state
@@ -63,19 +69,24 @@ class EyeGuardOverlay(private val context: Context) {
                 wm.addView(tv, params)
                 view = tv
             }
-            updateText(state, faceCount)
+            updateText(state, faceCount, directionLabel)
             view?.visibility = android.view.View.VISIBLE
         } catch (e: Exception) {
             // Overlay permission can be revoked at any time; ignore.
         }
     }
 
-    private fun updateText(state: State, faceCount: Int) {
+    private fun updateText(state: State, faceCount: Int, directionLabel: String?) {
         val tv = view ?: return
+        val suffix = if (!directionLabel.isNullOrBlank()) " · $directionLabel" else ""
         val (text, bg) = when (state) {
-            State.SAFE -> "🛡️ آمن · $faceCount" to 0xCC15803D.toInt()
-            State.WARN -> "⚠️ تنبيه · $faceCount" to 0xCCB45309.toInt()
-            State.ALERT -> "🚨 خطر · $faceCount" to 0xCCB91C1C.toInt()
+            State.SAFE -> "🛡️ آمن · $faceCount وجه" to 0xCC15803D.toInt()
+            State.WARN -> "⚠️ تنبيه · $faceCount وجه$suffix" to 0xCCB45309.toInt()
+            State.ALERT -> if (directionLabel.isNullOrBlank()) {
+                "🚨 خطر · $faceCount وجه" to 0xCCB91C1C.toInt()
+            } else {
+                "🚨 خطر · متطفل $directionLabel" to 0xCCB91C1C.toInt()
+            }
         }
         tv.text = text
         val drawable = GradientDrawable().apply {
