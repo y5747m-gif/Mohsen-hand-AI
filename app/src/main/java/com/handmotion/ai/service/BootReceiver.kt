@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.handmotion.ai.core.GuardRuntime
 import com.handmotion.ai.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,8 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Re-starts the recognition service after a reboot when the user had it enabled, so
- * gestures keep working across restarts without manual setup.
+ * Restores both engines after a reboot.
+ *
+ * v2.0: the Eye Guard path now goes through the same runtime flag + watchdog as the rest
+ * of the app, so "enabled" and "actually running" can no longer disagree after a restart.
  */
 class BootReceiver : BroadcastReceiver() {
 
@@ -40,13 +43,13 @@ class BootReceiver : BroadcastReceiver() {
                     )
                 }
                 if (settings.eyeGuardEnabled.first()) {
-                    // Eye Guard background protection resumes after a reboot too.
-                    ContextCompat.startForegroundService(
-                        appContext, Intent(appContext, EyeGuardService::class.java)
-                    )
+                    val runtime = GuardRuntime(appContext)
+                    runtime.markStarted()
+                    EyeGuardService.start(appContext)
+                    GuardWatchdog.schedule(appContext)
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "Could not restart recognition after boot", t)
+                Log.w(TAG, "Could not restart services after boot", t)
             } finally {
                 pending.finish()
             }

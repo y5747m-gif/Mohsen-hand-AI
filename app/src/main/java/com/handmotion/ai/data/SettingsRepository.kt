@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.handmotion.ai.core.GuardCalibration
+import com.handmotion.ai.core.GuardSensitivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -37,6 +39,14 @@ class SettingsRepository(private val context: Context) {
         val QUICK_HOLD_MS = longPreferencesKey("quick_hold_ms")
         val QUICK_JSON = stringPreferencesKey("quick_assignments")
         val EYEGUARD_ENABLED = booleanPreferencesKey("eyeguard_enabled")
+
+        // v2.0 calibration of the protection engine
+        val GUARD_SENSITIVITY = stringPreferencesKey("guard_sensitivity")
+        val GUARD_SOUND = booleanPreferencesKey("guard_sound")
+        val GUARD_VIBRATION = booleanPreferencesKey("guard_vibration")
+        val GUARD_OVERLAY = booleanPreferencesKey("guard_overlay")
+        val GUARD_THREAT_NOTIFICATION = booleanPreferencesKey("guard_threat_notification")
+        val GUARD_WATCHDOG = booleanPreferencesKey("guard_watchdog")
     }
 
     val serviceEnabled: Flow<Boolean> =
@@ -105,5 +115,44 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLastAction(type: String, payload: String) = context.dataStore.edit {
         it[Keys.LAST_ACTION_TYPE] = type
         it[Keys.LAST_ACTION_PAYLOAD] = payload
+    }
+
+    // ---------------------------------------------------------- guard calibration
+
+    /**
+     * Sensitivity, sound, vibration, overlay and watchdog switches in one object.
+     * The service collects this flow, so every change takes effect immediately.
+     */
+    val guardCalibration: Flow<GuardCalibration> = context.dataStore.data.map { prefs ->
+        GuardCalibration(
+            sensitivity = GuardSensitivity.from(prefs[Keys.GUARD_SENSITIVITY]),
+            soundEnabled = prefs[Keys.GUARD_SOUND] ?: true,
+            vibrationEnabled = prefs[Keys.GUARD_VIBRATION] ?: true,
+            overlayEnabled = prefs[Keys.GUARD_OVERLAY] ?: true,
+            threatNotificationEnabled = prefs[Keys.GUARD_THREAT_NOTIFICATION] ?: true,
+            watchdogEnabled = prefs[Keys.GUARD_WATCHDOG] ?: true
+        )
+    }
+
+    suspend fun setGuardSensitivity(sensitivity: GuardSensitivity) =
+        context.dataStore.edit { it[Keys.GUARD_SENSITIVITY] = sensitivity.id }
+
+    suspend fun setGuardSound(v: Boolean) = context.dataStore.edit { it[Keys.GUARD_SOUND] = v }
+    suspend fun setGuardVibration(v: Boolean) =
+        context.dataStore.edit { it[Keys.GUARD_VIBRATION] = v }
+    suspend fun setGuardOverlay(v: Boolean) = context.dataStore.edit { it[Keys.GUARD_OVERLAY] = v }
+    suspend fun setGuardThreatNotification(v: Boolean) =
+        context.dataStore.edit { it[Keys.GUARD_THREAT_NOTIFICATION] = v }
+    suspend fun setGuardWatchdog(v: Boolean) =
+        context.dataStore.edit { it[Keys.GUARD_WATCHDOG] = v }
+
+    /** "أعد الضبط": every calibration value goes back to the factory default. */
+    suspend fun resetGuardCalibration() = context.dataStore.edit { prefs ->
+        prefs.remove(Keys.GUARD_SENSITIVITY)
+        prefs.remove(Keys.GUARD_SOUND)
+        prefs.remove(Keys.GUARD_VIBRATION)
+        prefs.remove(Keys.GUARD_OVERLAY)
+        prefs.remove(Keys.GUARD_THREAT_NOTIFICATION)
+        prefs.remove(Keys.GUARD_WATCHDOG)
     }
 }

@@ -21,6 +21,28 @@ directory (`outputDirectory: "website"`), so pushes to `main` deploy automatical
 
 ---
 
+## v2.0 — the protection engine (what ships in the APK)
+
+The installed app is **يلا يا حِشَري / Yalla Ya Hashari — Eye Guard**: it watches the front
+camera on-device and tells you the moment somebody else is looking at your screen.
+
+| Area | v1.x | v2.0 |
+|---|---|---|
+| Home screen | two widgets above a WebView | **native control centre**: live state, faces / FPS / alerts / uptime, permission checklist, calibration, engine diagnostics |
+| State | each surface guessed from preferences | **one `GuardBus` snapshot** drives dashboard, notification and floating pill |
+| Detection thresholds | hardcoded yaw limit in the service | **`GuardSensitivity` presets** (Low/Medium/High) stored in DataStore and applied live |
+| Background survival | `START_STICKY` and hope | **heartbeat + `GuardWatchdog`** alarm (survives Doze, task killers, reboot), wake lock with timeout |
+| Web UI | MediaPipe from a CDN — needed internet | **fully offline**: JS + WASM + model + font bundled in `assets/web/`, served from a secure virtual origin |
+| Robustness | one bad frame could kill protection | analysis wrapped, camera retries, non-throwing `startForeground` |
+
+New code lives in `core/` (`GuardState`, `GuardCalibration`, `GuardRuntime`,
+`GuardController`, `PermissionAudit`, `AppContainer`), `service/GuardServiceBase.kt`,
+`service/GuardWatchdog.kt` and `ui/GuardWebActivity.kt`. Details and the preset table:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); release notes:
+[`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
 ## Feature overview
 
 | Feature | Where |

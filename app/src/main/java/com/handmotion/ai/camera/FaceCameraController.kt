@@ -78,6 +78,9 @@ class FaceCameraController(private val context: Context) {
     @Volatile private var closed = false
 
     @Volatile var delegateName: String = "CPU"
+
+    /** Detection confidence floor for the face detector (from the sensitivity preset). */
+    @Volatile private var minConfidence: Float = FaceDetector.MIN_CONFIDENCE
         private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -229,6 +232,21 @@ class FaceCameraController(private val context: Context) {
         }
     }
 
+    /**
+     * Sets the detector confidence floor before/while starting.
+     *
+     * Called by the guard service with the user's sensitivity preset. Applied to the
+     * detector that is created on the next start, so a calibration change is picked up
+     * by restarting the camera controller (see EyeGuardService.restartCamera()).
+     */
+    fun setMinDetectionConfidence(value: Float) {
+        val coerced = value.coerceIn(0.1f, 0.95f)
+        if (minConfidence == coerced) return
+        minConfidence = coerced
+        detector?.close()
+        detector = null
+    }
+
     private fun ensureDetector() {
         if (analysisThread == null) {
             analysisThread = HandlerThread("FaceDetector").also { it.start() }
@@ -240,7 +258,8 @@ class FaceCameraController(private val context: Context) {
                 onDelegateChanged = { name ->
                     delegateName = name
                     postStatus(force = true)
-                }
+                },
+                minConfidence = minConfidence
             )
         }
         if (detector?.isReady != true) {

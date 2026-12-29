@@ -1,330 +1,392 @@
 package com.handmotion.ai.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.provider.Settings
-import android.view.Gravity
-import android.view.ViewGroup
-import android.webkit.PermissionRequest
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.view.LayoutInflater
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.handmotion.ai.camera.CameraCoordinator
-import com.handmotion.ai.data.SettingsRepository
-import com.handmotion.ai.service.EyeGuardService
-import kotlinx.coroutines.flow.first
+import androidx.lifecycle.repeatOnLifecycle
+import com.handmotion.ai.R
+import com.handmotion.ai.core.AppContainer
+import com.handmotion.ai.core.GuardBus
+import com.handmotion.ai.core.GuardCalibration
+import com.handmotion.ai.core.GuardController
+import com.handmotion.ai.core.GuardLevel
+import com.handmotion.ai.core.GuardRuntime
+import com.handmotion.ai.core.GuardSensitivity
+import com.handmotion.ai.core.GuardSnapshot
+import com.handmotion.ai.core.PermissionAudit
+import com.handmotion.ai.core.PermissionStatus
+import com.handmotion.ai.core.GuardPermission
+import com.handmotion.ai.databinding.ActivityMainBinding
+import com.handmotion.ai.databinding.ItemPermissionBinding
+import com.handmotion.ai.service.GuardWatchdog
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Single-activity host for يلا يا حِشَري - Yalla Ya Hashari (Eye Guard).
+ * Control centre for يلا يا حِشَري (Yalla Ya Hashari).
  *
- * Loads the bundled RTL web app from assets/eyeguard.html inside a full-screen
- * hardware-accelerated WebView and grants front-camera permission for on-device
- * MediaPipe face detection.
+ * v2.0 replaces the old "two widgets above a WebView" screen with a real dashboard:
  *
- * On top of the WebView sits a small control bar for the **background protection**:
- * a foreground service ([EyeGuardService]) that keeps the offline face detector
- * running after the app is closed and shows the status pill over other apps — the
- * part a WebView alone can never do. The camera is handed over between the WebView
- * preview and the service through [CameraCoordinator].
+ * * **live engine state** from [GuardBus] — the same snapshot the service publishes, so
+ *   what the user sees here is what is actually running (not a guess from a preference);
+ * * **permission checklist** — every permission the engine can use, why it matters, and a
+ *   one-tap fix, instead of requesting things mid-flow and hoping;
+ * * **calibration** — the three sensitivity presets plus alert switches, stored in
+ *   DataStore and applied live by the service;
+ * * **diagnostics** — camera, MediaPipe delegate and watchdog heartbeat, for the times a
+ *   phone decides to kill background work.
+ *
+ * The gesture/lab/studio screens of the HandMotion AI project remain available through
+ * [GuardWebActivity] for the full Eye Guard UI.
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
-    private lateinit var protectionButton: Button
-    private lateinit var statusText: TextView
-    private lateinit var settings: SettingsRepository
+    private lateinit var binding: ActivityMainBinding
+    private val settings by lazy { AppContainer.settings(this) }
+    private val runtime by lazy { AppContainer.runtime(this) }
 
-    private var pendingPermissionRequest: PermissionRequest? = null
-    private var protectionOn = false
+    /** Guards against listeners firing while the UI is being populated. */
+    private var bindingControls = false
 
-    /**
-     * True while the user asked for background protection but a permission round-trip
-     * (overlay settings screen / notification dialog) is still in flight. The start
-     * is completed from [onResume] / the notification callback once every permission
-     * is in place — without this, returning from the overlay settings screen would
-     * silently drop the user's request.
-     */
-    private var pendingProtectionStart = false
+    /** Last calibration rendered, so edits are always a copy of the stored state. */
+    private var currentCalibration: GuardCalibration = GuardCalibration.DEFAULT
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val req = pendingPermissionRequest
-        pendingPermissionRequest = null
-        if (granted && req != null) {
-            req.grant(req.resources)
+        if (granted) {
+            startProtection()
         } else {
-            req?.deny()
+            toast(getString(R.string.camera_permission_required))
+            refreshPermissions()
         }
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        // The foreground-service notification is required on Android 13+; if the user
-        // refuses, the service still runs but the system may kill it sooner. Either way
-        // the pending protection start (if any) continues from here.
-        if (pendingProtectionStart) {
-            pendingProtectionStart = false
-            finishProtectionStart()
-        } else {
-            refreshProtectionUi()
-        }
+        // Protection keeps working either way (best effort) — the checklist shows the state.
+        startProtection()
+        refreshPermissions()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        window.statusBarColor = Color.parseColor("#0F1115")
-        window.navigationBarColor = Color.parseColor("#0F1115")
-
-        settings = SettingsRepository(this)
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0F1115"))
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+        binding.toggleProtectionButton.setOnClickListener { onToggleProtection() }
+        binding.openWebUiButton.setOnClickListener {
+            startActivity(Intent(this, GuardWebActivity::class.java))
         }
-
-        // ---- Background-protection control bar -----------------------------------
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(24, 16, 24, 16)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        statusText = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.parseColor("#9CA3AF"))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        protectionButton = Button(this).apply {
-            textSize = 14f
-            setOnClickListener { onProtectionToggle() }
-        }
-        bar.addView(statusText)
-        bar.addView(protectionButton)
-        root.addView(bar)
-
-        // ---- WebView (the Eye Guard web app) ------------------------------------
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0F1115"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            webViewClient = WebViewClient()
-            webChromeClient = object : WebChromeClient() {
-                override fun onPermissionRequest(request: PermissionRequest) {
-                    runOnUiThread {
-                        val needsCamera = request.resources.contains(
-                            PermissionRequest.RESOURCE_VIDEO_CAPTURE
-                        )
-                        if (needsCamera && ContextCompat.checkSelfPermission(
-                                this@MainActivity,
-                                Manifest.permission.CAMERA
-                            ) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            pendingPermissionRequest = request
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        } else {
-                            request.grant(request.resources)
-                        }
-                    }
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        }
-        root.addView(webView)
-        setContentView(root)
-
-        if (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.CAMERA
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-
-        lifecycleScope.launch {
-            protectionOn = settings.eyeGuardEnabled.first()
-            refreshProtectionUi()
-            // Resume a protection the user had enabled before the app was closed.
-            if (protectionOn) EyeGuardService.start(this@MainActivity)
-        }
-
-        webView.loadUrl("file:///android_asset/eyeguard.html")
+        binding.resetCalibrationButton.setOnClickListener { onResetCalibration() }
+        setupCalibrationControls()
+        observeEngine()
     }
-
-    // ------------------------------------------------------- background protection
-
-    private fun onProtectionToggle() {
-        if (protectionOn) {
-            protectionOn = false
-            EyeGuardService.stop(this)
-            lifecycleScope.launch { settings.setEyeGuardEnabled(false) }
-            refreshProtectionUi()
-            return
-        }
-        // Turning protection on needs: camera (already asked), overlay permission,
-        // the notification permission (Android 13+) and a battery-optimization
-        // exemption so the system does not kill the service when the app is closed.
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            // Remember the request: onResume completes the start once the user grants
-            // the "display over other apps" permission in system settings.
-            pendingProtectionStart = true
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-            )
-            return
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingProtectionStart = true
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        finishProtectionStart()
-    }
-
-    /** Final step of turning protection on: every permission is in place. */
-    private fun finishProtectionStart() {
-        requestBatteryExemption()
-        protectionOn = true
-        EyeGuardService.start(this)
-        lifecycleScope.launch { settings.setEyeGuardEnabled(true) }
-        refreshProtectionUi()
-    }
-
-    /** Completes a permission-deferred protection start when everything is granted. */
-    private fun tryPendingProtectionStart() {
-        if (!pendingProtectionStart) return
-        val cameraOk = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.CAMERA
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!cameraOk || !Settings.canDrawOverlays(this)) {
-            // Still missing something (user backed out of system settings): drop the
-            // deferred request so protection never starts by surprise later.
-            pendingProtectionStart = false
-            refreshProtectionUi()
-            return
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        pendingProtectionStart = false
-        finishProtectionStart()
-    }
-
-    /** Asks the system to ignore battery optimizations for this app (best effort). */
-    private fun requestBatteryExemption() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        try {
-            val pm = getSystemService(PowerManager::class.java) ?: return
-            if (pm.isIgnoringBatteryOptimizations(packageName)) return
-            startActivity(
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-            )
-        } catch (t: Throwable) {
-            // Some OEMs do not resolve this intent; the service still runs.
-        }
-    }
-
-    private fun refreshProtectionUi() {
-        protectionButton.text = if (protectionOn) "⏹ إيقاف الحماية" else "🛡️ تفعيل الحماية في الخلفية"
-        statusText.text = if (protectionOn) {
-            "الحماية تعمل في الخلفية وفوق التطبيقات"
-        } else {
-            "الحماية تعمل داخل التطبيق فقط — فعّل الحماية في الخلفية عشان تشتغل بعد ما تقفل التطبيق"
-        }
-    }
-
-    // ------------------------------------------------------------ camera hand-over
 
     override fun onResume() {
         super.onResume()
-        try {
-            webView.onResume()
-        } catch (t: Throwable) {
-            // Never let a WebView hiccup block the permission/camera hand-over below.
-        }
-        // The WebView preview owns the camera while this screen is open; the
-        // background service releases it so getUserMedia does not fail.
-        CameraCoordinator.acquireUiCamera()
-        // Returning from the overlay-permission settings screen (or re-opening the
-        // app) completes a deferred protection start.
-        tryPendingProtectionStart()
+        refreshPermissions()
+        // The dashboard is useful only if it reflects reality: re-read the persisted
+        // calibration and the runtime heartbeat every time the user comes back.
+        renderDiagnostics(GuardBus.state.value)
     }
 
-    override fun onPause() {
-        // Stop the WebView camera stream and hand the camera back to the service so
-        // background protection starts the moment the user leaves the app.
-        try {
-            webView.evaluateJavascript(
-                "if (typeof stopProtection === 'function') stopProtection(false);", null
+    // ------------------------------------------------------------------ engine state
+
+    private fun observeEngine() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                GuardBus.state.collectLatest { snapshot -> render(snapshot) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settings.guardCalibration.collectLatest { calibration ->
+                    renderCalibration(calibration)
+                }
+            }
+        }
+    }
+
+    private fun render(snapshot: GuardSnapshot) {
+        val enabled = GuardController.isEnabled(this)
+        // "enabled but not running" is a real state: the service was killed and the
+        // watchdog is bringing it back. Showing it as "off" would be a lie.
+        val waking = enabled && !snapshot.running
+        val level = when {
+            !enabled && !snapshot.running -> GuardLevel.STOPPED
+            snapshot.running -> snapshot.level
+            else -> GuardLevel.STOPPED
+        }
+
+        if (waking) {
+            binding.statusEmoji.text = "🔄"
+            binding.statusTitle.text = getString(R.string.guard_status_waking_title)
+            binding.statusTitle.setTextColor(getColorCompat(R.color.guard_warn))
+            binding.statusSubtitle.text = getString(R.string.guard_status_waking_sub)
+            binding.metricFaces.text = "—"
+            binding.metricFps.text = "—"
+            binding.metricAlerts.text = runtime.alertsToday.toString()
+            binding.metricUptime.text = formatUptime(snapshot.uptimeMs())
+            binding.toggleProtectionButton.text = getString(R.string.guard_action_stop)
+            renderDiagnostics(snapshot)
+            return
+        }
+
+        val (emoji, title, subtitle, color) = when (level) {
+            GuardLevel.STOPPED -> Quad(
+                "🛡️",
+                getString(R.string.guard_status_stopped_title),
+                getString(R.string.guard_status_stopped_sub),
+                R.color.text_secondary
             )
-            // Pause JS timers / rendering now that the stop call is dispatched, so the
-            // page stops burning CPU (and holding the camera) in the background.
-            webView.onPause()
-        } catch (t: Throwable) {
-            // WebView may already be gone; the service retries the camera anyway.
+            GuardLevel.SAFE -> Quad(
+                "✅",
+                getString(R.string.guard_status_safe_title),
+                getString(R.string.guard_status_running_sub),
+                R.color.guard_safe
+            )
+            GuardLevel.WARN -> Quad(
+                "⚠️",
+                getString(R.string.guard_status_warn_title),
+                snapshot.directionLabel ?: getString(R.string.guard_status_running_sub),
+                R.color.guard_warn
+            )
+            GuardLevel.ALERT -> Quad(
+                "🚨",
+                getString(R.string.guard_status_alert_title),
+                snapshot.directionLabel ?: getString(R.string.guard_status_running_sub),
+                R.color.guard_alert
+            )
         }
-        CameraCoordinator.releaseUiCamera()
-        super.onPause()
+
+        binding.statusEmoji.text = emoji
+        binding.statusTitle.text = title
+        binding.statusTitle.setTextColor(getColorCompat(color))
+        binding.statusSubtitle.text = subtitle
+
+        binding.metricFaces.text = if (snapshot.running) snapshot.faceCount.toString() else "—"
+        binding.metricFps.text =
+            if (snapshot.running) snapshot.fps.toInt().toString() else "—"
+        binding.metricAlerts.text = runtime.alertsToday.toString()
+        binding.metricUptime.text = formatUptime(snapshot.uptimeMs())
+
+        binding.toggleProtectionButton.text = if (enabled) {
+            getString(R.string.guard_action_stop)
+        } else {
+            getString(R.string.guard_action_start)
+        }
+
+        renderDiagnostics(snapshot)
     }
 
-    // Compatibility stubs for legacy SettingsFragment references
+    private fun renderDiagnostics(snapshot: GuardSnapshot) {
+        val heartbeatAge = runtime.heartbeatAt.let {
+            if (it == 0L) -1L else System.currentTimeMillis() - it
+        }
+        binding.diagEngine.text = getString(
+            R.string.diag_service_value,
+            if (snapshot.running) getString(R.string.diag_on) else getString(R.string.diag_off)
+        )
+        binding.diagCamera.text = getString(
+            R.string.diag_camera_value,
+            if (snapshot.cameraReady) getString(R.string.diag_on) else getString(R.string.diag_off),
+            snapshot.faceCount,
+            snapshot.fps.toInt()
+        )
+        binding.diagDelegate.text = getString(R.string.diag_delegate_value, snapshot.delegate)
+        binding.diagWatchdog.text = getString(
+            R.string.diag_watchdog_value,
+            if (GuardWatchdog.INTERVAL_MS > 0) getString(R.string.diag_on) else getString(R.string.diag_off),
+            if (heartbeatAge < 0L) "—" else "${heartbeatAge / 1000}s"
+        )
+    }
+
+    // -------------------------------------------------------------------- toggling
+
+    private fun onToggleProtection() {
+        if (GuardController.isEnabled(this)) {
+            GuardController.stop(this)
+            render(GuardBus.state.value.copy(running = false, level = GuardLevel.STOPPED))
+            toast(getString(R.string.guard_stopped_toast))
+            return
+        }
+        if (!PermissionAudit.hasCamera(this)) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PermissionAudit.hasNotifications(this)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        startProtection()
+    }
+
+    private fun startProtection() {
+        val started = GuardController.start(this)
+        if (started) {
+            toast(getString(R.string.guard_started_toast))
+            if (!android.provider.Settings.canDrawOverlays(this)) {
+                toast(getString(R.string.perm_overlay_hint))
+            }
+        } else {
+            toast(getString(R.string.guard_start_failed))
+        }
+        refreshPermissions()
+        render(GuardBus.state.value)
+    }
+
+    // ----------------------------------------------------------------- permissions
+
+    private fun refreshPermissions() {
+        val items = PermissionAudit.snapshot(this)
+        binding.permissionContainer.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        items.forEach { status ->
+            val row = ItemPermissionBinding.inflate(inflater, binding.permissionContainer, false)
+            row.permissionState.text = if (status.granted) "✅" else "⚠️"
+            row.permissionTitle.text = getString(status.titleRes)
+            row.permissionWhy.text = getString(status.whyRes)
+            row.permissionFix.isEnabled = !status.granted
+            row.permissionFix.alpha = if (status.granted) 0.4f else 1f
+            row.permissionFix.setOnClickListener { fixPermission(status) }
+            binding.permissionContainer.addView(row.root)
+        }
+    }
+
+    private fun fixPermission(status: PermissionStatus) {
+        when (status.id) {
+            GuardPermission.CAMERA -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            GuardPermission.NOTIFICATIONS -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    toast(getString(R.string.perm_notifications_ok))
+                }
+            }
+            else -> {
+                val intent = PermissionAudit.fixIntent(this, status.id)
+                if (intent != null) {
+                    try {
+                        startActivity(intent)
+                    } catch (t: Throwable) {
+                        toast(getString(R.string.perm_fix_failed))
+                    }
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- calibration
+
+    private fun setupCalibrationControls() {
+        binding.sensitivityGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || bindingControls) return@addOnButtonCheckedListener
+            val preset = when (checkedId) {
+                R.id.sensitivityLow -> GuardSensitivity.LOW
+                R.id.sensitivityHigh -> GuardSensitivity.HIGH
+                else -> GuardSensitivity.MEDIUM
+            }
+            applyCalibration { copy(sensitivity = preset) }
+            // The detector confidence lives inside the camera pipeline: restart it so the
+            // new preset is active immediately instead of after the next app launch.
+            GuardController.restart(this)
+        }
+
+        binding.switchSound.setOnCheckedChangeListener { _, checked ->
+            if (bindingControls) return@setOnCheckedChangeListener
+            applyCalibration { copy(soundEnabled = checked) }
+        }
+        binding.switchVibration.setOnCheckedChangeListener { _, checked ->
+            if (bindingControls) return@setOnCheckedChangeListener
+            applyCalibration { copy(vibrationEnabled = checked) }
+        }
+        binding.switchOverlay.setOnCheckedChangeListener { _, checked ->
+            if (bindingControls) return@setOnCheckedChangeListener
+            applyCalibration { copy(overlayEnabled = checked) }
+        }
+        binding.switchThreatNotification.setOnCheckedChangeListener { _, checked ->
+            if (bindingControls) return@setOnCheckedChangeListener
+            applyCalibration { copy(threatNotificationEnabled = checked) }
+        }
+    }
+
+    private fun renderCalibration(calibration: GuardCalibration) {
+        currentCalibration = calibration
+        bindingControls = true
+        binding.sensitivityGroup.check(
+            when (calibration.sensitivity) {
+                GuardSensitivity.LOW -> R.id.sensitivityLow
+                GuardSensitivity.MEDIUM -> R.id.sensitivityMedium
+                GuardSensitivity.HIGH -> R.id.sensitivityHigh
+            }
+        )
+        binding.switchSound.isChecked = calibration.soundEnabled
+        binding.switchVibration.isChecked = calibration.vibrationEnabled
+        binding.switchOverlay.isChecked = calibration.overlayEnabled
+        binding.switchThreatNotification.isChecked = calibration.threatNotificationEnabled
+        bindingControls = false
+    }
+
+    /** Applies a calibration change to the stored settings (live for the service). */
+    private fun applyCalibration(transform: GuardCalibration.() -> GuardCalibration) {
+        val updated = currentCalibration.transform()
+        currentCalibration = updated
+        lifecycleScope.launch {
+            settings.setGuardSensitivity(updated.sensitivity)
+            settings.setGuardSound(updated.soundEnabled)
+            settings.setGuardVibration(updated.vibrationEnabled)
+            settings.setGuardOverlay(updated.overlayEnabled)
+            settings.setGuardThreatNotification(updated.threatNotificationEnabled)
+        }
+    }
+
+    private fun onResetCalibration() {
+        lifecycleScope.launch {
+            settings.resetGuardCalibration()
+            GuardController.restart(this@MainActivity)
+            toast(getString(R.string.calib_reset_done))
+        }
+    }
+
+    // ---------------------------------------------------------------------- helpers
+
+    private fun formatUptime(ms: Long): String {
+        if (ms <= 0L) return "—"
+        val totalMinutes = ms / 60_000L
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+        return when {
+            hours > 0 -> "${hours}h ${minutes}m"
+            minutes > 0 -> "${minutes}m"
+            else -> "${ms / 1000}s"
+        }
+    }
+
+    private fun getColorCompat(resId: Int): Int = androidx.core.content.ContextCompat.getColor(this, resId)
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // --- compatibility stubs -------------------------------------------------------
+    // SettingsFragment (the legacy gesture library settings screen) still calls these;
+    // export/import of the gesture library is unchanged and stays in that screen.
     @Suppress("UNUSED_PARAMETER")
     fun pickExportFile(suggestedName: String) {}
+
     fun pickImportFile() {}
 
-    override fun onDestroy() {
-        webView.destroy()
-        super.onDestroy()
-    }
+    /** Tiny local tuple so the status mapping stays readable. */
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 }

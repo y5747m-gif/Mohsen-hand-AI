@@ -28,7 +28,9 @@ import com.google.mediapipe.tasks.vision.facedetector.FaceDetector
 class FaceDetector(
     private val context: Context,
     private val onResult: (FaceFrame) -> Unit,
-    private val onDelegateChanged: (String) -> Unit = {}
+    private val onDelegateChanged: (String) -> Unit = {},
+    /** Detection confidence floor — comes from the user's sensitivity preset. */
+    private val minConfidence: Float = MIN_CONFIDENCE
 ) {
 
     private var detector: FaceDetector? = null
@@ -65,7 +67,7 @@ class FaceDetector(
         val options = FaceDetector.FaceDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setMinDetectionConfidence(MIN_CONFIDENCE)
+            .setMinDetectionConfidence(minConfidence)
             .setResultListener { result, _ ->
                 consecutiveErrors = 0
                 publish(result)

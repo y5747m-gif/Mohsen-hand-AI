@@ -178,4 +178,78 @@
     <string name="library_quick_subtitle">Open palm, fist, screenshot combo — no recording needed</string>
     <string name="library_quick_enabled_fmt">%1$d armed — tap to change</string>
     <string name="action_assignment_quick_fmt">Quick gesture: %1$s %2$s</string>
+
+    <!-- ===== v2.0 dashboard ===== -->
+    <string name="open_web_ui">Open the full Eye Guard UI</string>
+    <string name="web_ui_close">Close</string>
+
+    <string name="guard_status_stopped_title">Protection is off</string>
+    <string name="guard_status_stopped_sub">Turn it on to catch anyone looking at your screen</string>
+    <string name="guard_status_safe_title">Safe — nobody is looking</string>
+    <string name="guard_status_warn_title">Heads-up — someone is near</string>
+    <string name="guard_status_alert_title">Danger — someone is watching your screen</string>
+    <string name="guard_status_running_sub">Protection is running in the background and over other apps</string>
+
+    <string name="guard_action_start">🛡️ Turn on background protection</string>
+    <string name="guard_action_stop">⏹ Stop protection</string>
+    <string name="guard_started_toast">Protection is on</string>
+    <string name="guard_stopped_toast">Protection is off</string>
+    <string name="guard_start_failed">The system refused to start protection. Open the app and try again.</string>
+
+    <string name="guard_metric_faces">faces</string>
+    <string name="guard_metric_fps">frames/s</string>
+    <string name="guard_metric_alerts">alerts today</string>
+    <string name="guard_metric_uptime">uptime</string>
+
+    <string name="perm_section_title">Permissions</string>
+    <string name="perm_section_sub">Everything below is optional except the camera — each one unlocks a piece of protection.</string>
+    <string name="perm_fix">Fix</string>
+    <string name="perm_fix_failed">Could not open the system screen on this phone</string>
+    <string name="perm_camera_title">Camera</string>
+    <string name="perm_camera_why">Required — the front camera is how the guard sees a second person.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_why">Shows the ongoing protection notice and threat alerts.</string>
+    <string name="perm_notifications_ok">Not needed on this Android version</string>
+    <string name="perm_overlay_title">Display over other apps</string>
+    <string name="perm_overlay_why">Draws the floating status pill on top of other apps.</string>
+    <string name="perm_overlay_hint">Tip: allow "display over other apps" to see the floating pill.</string>
+    <string name="perm_battery_title">Ignore battery optimizations</string>
+    <string name="perm_battery_why">Stops the system from killing protection when the phone sleeps.</string>
+    <string name="perm_accessibility_title">Accessibility service</string>
+    <string name="perm_accessibility_why">Optional — only for gesture actions like Back / Home.</string>
+
+    <string name="calib_section_title">Calibration</string>
+    <string name="calib_section_sub">Changes apply immediately, without restarting protection.</string>
+    <string name="calib_sensitivity">Sensitivity</string>
+    <string name="calib_sensitivity_low">Low</string>
+    <string name="calib_sensitivity_medium">Medium</string>
+    <string name="calib_sensitivity_high">High</string>
+    <string name="calib_sound">Alert sound</string>
+    <string name="calib_vibration">Vibration</string>
+    <string name="calib_overlay">Floating pill</string>
+    <string name="calib_threat_notifications">Threat notification</string>
+    <string name="calib_reset">Reset to defaults</string>
+    <string name="calib_reset_done">Settings restored to defaults</string>
+
+    <string name="diag_section_title">Engine status</string>
+    <string name="diag_service">Service</string>
+    <string name="diag_camera">Camera</string>
+    <string name="diag_delegate">Detector</string>
+    <string name="diag_watchdog">Watchdog</string>
+    <string name="diag_on">on</string>
+    <string name="diag_off">off</string>
+    <string name="diag_service_value">Service: %1$s</string>
+    <string name="diag_camera_value">Camera: %1$s · %2$d faces · %3$d frames/s</string>
+    <string name="diag_delegate_value">Detector: %1$s</string>
+    <string name="diag_watchdog_value">Watchdog: %1$s · last heartbeat %2$s</string>
+
+    <string name="camera_permission_required">The camera permission is required for protection</string>
+    <string name="guard_far_suffix"> far away</string>
+
+    <string name="eyeguard_notif_starting">🛡️ Starting protection…</string>
+    <string name="eyeguard_notif_running">🛡️ Protecting · %1$d faces · %2$d fps</string>
+    <string name="eyeguard_notif_running_short">🛡️ Protection is running</string>
+    <string name="eyeguard_notif_threat">🚨 Someone (%1$s) is looking at your screen</string>
+    <string name="guard_status_waking_title">Protection is coming back…</string>
+    <string name="guard_status_waking_sub">The system stopped the background service — the watchdog is restarting it</string>
 </resources>
