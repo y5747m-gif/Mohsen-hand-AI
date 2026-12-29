@@ -187,3 +187,68 @@ needs:
 `HandLandmarkDetector` tries the GPU delegate, falls back to CPU when construction
 throws, bumps repeated timestamps, and rebuilds itself on the CPU delegate after 8
 consecutive errors.
+
+## v2.0 protection engine (يلا يا حِشَري)
+
+The shipped APK is the **Eye Guard** product: a native control centre plus an always-on
+foreground service that watches the front camera for a second person. It sits next to the
+gesture engine above and reuses the same MediaPipe/offline foundation.
+
+```
+com.handmotion.ai
+├── core/                          ← new in 2.0: no Android UI, plain state + policy
+│   ├── GuardState.kt              GuardLevel, GuardSnapshot, GuardBus (StateFlow)
+│   ├── GuardCalibration.kt        GuardSensitivity presets + GuardCalibration model
+│   ├── GuardRuntime.kt            synchronous enabled/heartbeat/alerts (prefs)
+│   ├── GuardController.kt         the only start/stop path
+│   ├── PermissionAudit.kt         permission checklist + fix intents
+│   └── AppContainer.kt            one SettingsRepository per process
+├── service/
+│   ├── GuardServiceBase.kt        channel, typed startForeground, wake lock, heartbeat
+│   ├── EyeGuardService.kt         camera + face detection + overlay + alerts
+│   └── GuardWatchdog.kt           AlarmManager self-healing + BootReceiver path
+└── ui/
+    ├── MainActivity.kt            native control centre (state, permissions, calibration)
+    └── GuardWebActivity.kt        full web UI on a secure origin served from assets
+```
+
+### Why the state lives in one place
+
+The service publishes a `GuardSnapshot` into `GuardBus` at ~4 Hz. The dashboard, the
+ongoing notification and the floating pill all read from it, so they cannot disagree.
+In v1.x each surface derived its own state from preferences, which is how the app could
+show "protection is on" while nothing was running.
+
+### Calibration
+
+`GuardSensitivity` (LOW/MEDIUM/HIGH) is the *only* tuning surface:
+
+| preset | yaw limit | small-face ratio | min confidence | alert cooldown |
+|---|---|---|---|---|
+| LOW | 0.32 | 0.07 | 0.65 | 1.2 s |
+| MEDIUM | 0.45 | 0.10 | 0.52 | 2.0 s |
+| HIGH | 0.60 | 0.15 | 0.42 | 2.8 s |
+
+The service collects `SettingsRepository.guardCalibration`, so a change applies live; a
+sensitivity change also restarts the camera pipeline because the confidence floor is a
+detector option. `Reset to defaults` clears every calibration key at once.
+
+### Background guarantees
+
+| Mechanism | What it protects against |
+|---|---|
+| `startForeground` with type + non-throwing wrapper | Android 12+ background-start restrictions, missing channel |
+| Partial wake lock with 10 min timeout, renewed | screen-off camera work without leaking a lock |
+| Heartbeat every 30 s in `GuardRuntime` | silent death by OEM task killer / LMK |
+| `GuardWatchdog` alarm (`setAndAllowWhileIdle`, 15 min) | restarts the service when the heartbeat is stale, works in Doze |
+| `onTaskRemoved` + `START_STICKY` | swipe-away and process death |
+| `BootReceiver` → `GuardRuntime.markStarted()` + start | reboot |
+| try/catch around frame analysis | one malformed detection killing protection |
+
+### Offline guarantee (web UI)
+
+`GuardWebActivity` serves `https://appassets.local/…` out of the APK assets, so the page,
+the Cairo font, the MediaPipe WASM runtime and the short-range model all load with the
+network off — and the page still has a *secure origin*, which `getUserMedia` requires and
+`file://` does not reliably satisfy. If a bundled file is missing the page falls back to
+the official CDN for that session.

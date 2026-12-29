@@ -118,10 +118,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(snapshot: GuardSnapshot) {
         val enabled = GuardController.isEnabled(this)
+        // "enabled but not running" is a real state: the service was killed and the
+        // watchdog is bringing it back. Showing it as "off" would be a lie.
+        val waking = enabled && !snapshot.running
         val level = when {
             !enabled && !snapshot.running -> GuardLevel.STOPPED
             snapshot.running -> snapshot.level
             else -> GuardLevel.STOPPED
+        }
+
+        if (waking) {
+            binding.statusEmoji.text = "🔄"
+            binding.statusTitle.text = getString(R.string.guard_status_waking_title)
+            binding.statusTitle.setTextColor(getColorCompat(R.color.guard_warn))
+            binding.statusSubtitle.text = getString(R.string.guard_status_waking_sub)
+            binding.metricFaces.text = "—"
+            binding.metricFps.text = "—"
+            binding.metricAlerts.text = runtime.alertsToday.toString()
+            binding.metricUptime.text = formatUptime(snapshot.uptimeMs())
+            binding.toggleProtectionButton.text = getString(R.string.guard_action_stop)
+            renderDiagnostics(snapshot)
+            return
         }
 
         val (emoji, title, subtitle, color) = when (level) {

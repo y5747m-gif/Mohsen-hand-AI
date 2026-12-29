@@ -250,4 +250,6 @@
     <string name="eyeguard_notif_running">🛡️ Protecting · %1$d faces · %2$d fps</string>
     <string name="eyeguard_notif_running_short">🛡️ Protection is running</string>
     <string name="eyeguard_notif_threat">🚨 Someone (%1$s) is looking at your screen</string>
+    <string name="guard_status_waking_title">Protection is coming back…</string>
+    <string name="guard_status_waking_sub">The system stopped the background service — the watchdog is restarting it</string>
 </resources>

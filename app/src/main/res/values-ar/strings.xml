@@ -251,4 +251,6 @@
     <string name="eyeguard_notif_running">🛡️ الحماية تعمل · %1$d وجه · %2$d إطار/ث</string>
     <string name="eyeguard_notif_running_short">🛡️ الحماية تعمل</string>
     <string name="eyeguard_notif_threat">🚨 متطفل %1$s ينظر إلى شاشتك</string>
+    <string name="guard_status_waking_title">الحماية بترجع تاني...</string>
+    <string name="guard_status_waking_sub">النظام وقّف خدمة الخلفية والحارس بيعيد تشغيلها</string>
 </resources>

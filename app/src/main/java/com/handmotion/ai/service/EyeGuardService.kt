@@ -139,7 +139,10 @@ class EyeGuardService : GuardServiceBase(), FaceCameraController.Listener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP) {
+            // Stopped from the notification: forget the "should be running" flag and
+            // disarm the watchdog, otherwise it would resurrect protection in 15 min.
             runtime?.markStopped()
+            GuardWatchdog.cancel(this)
             GuardBus.clear()
             stopSelf()
             return START_NOT_STICKY
