@@ -42,6 +42,11 @@
     <!-- Restart recognition automatically after a reboot when it was enabled -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Keep Eye Guard protection alive in the background: ask the system to ignore
+         battery optimizations so the camera service is not killed when the app is
+         closed (the whole point of the background protection). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- QUERY_ALL_PACKAGES is a restricted permission. Declaring it makes Play Protect
          and several OEM installers (Samsung Auto Blocker, Xiaomi Security) refuse the
          sideloaded APK as "harmful" / "incompatible". The <queries> block below is the
@@ -94,6 +99,15 @@
              executes user-assigned actions. -->
         <service
             android:name=".service.RecognitionService"
+            android:exported="false"
+            android:foregroundServiceType="camera"
+            android:stopWithTask="false" />
+
+        <!-- Always-on Eye Guard protection. Runs the front camera + offline face
+             detector in the background and shows the status pill over other apps, so
+             protection keeps working after the app is closed. -->
+        <service
+            android:name=".service.EyeGuardService"
             android:exported="false"
             android:foregroundServiceType="camera"
             android:stopWithTask="false" />

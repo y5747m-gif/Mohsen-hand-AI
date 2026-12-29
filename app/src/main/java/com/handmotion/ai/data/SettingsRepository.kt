@@ -36,10 +36,15 @@ class SettingsRepository(private val context: Context) {
         val QUICK_ENABLED = booleanPreferencesKey("quick_enabled")
         val QUICK_HOLD_MS = longPreferencesKey("quick_hold_ms")
         val QUICK_JSON = stringPreferencesKey("quick_assignments")
+        val EYEGUARD_ENABLED = booleanPreferencesKey("eyeguard_enabled")
     }
 
     val serviceEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.SERVICE_ENABLED] ?: false }
+
+    /** Background Eye Guard protection (foreground service) state. */
+    val eyeGuardEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.EYEGUARD_ENABLED] ?: false }
     val mirrorPreview: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.MIRROR_PREVIEW] ?: true }
     val defaultThreshold: Flow<Float> =
@@ -90,6 +95,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setServiceEnabled(v: Boolean) = context.dataStore.edit { it[Keys.SERVICE_ENABLED] = v }
+    suspend fun setEyeGuardEnabled(v: Boolean) = context.dataStore.edit { it[Keys.EYEGUARD_ENABLED] = v }
     suspend fun setMirrorPreview(v: Boolean) = context.dataStore.edit { it[Keys.MIRROR_PREVIEW] = v }
     suspend fun setDefaultThreshold(v: Float) = context.dataStore.edit { it[Keys.DEFAULT_THRESHOLD] = v }
     suspend fun setMinHoldMs(v: Long) = context.dataStore.edit { it[Keys.MIN_HOLD_MS] = v }
