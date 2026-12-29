@@ -38,8 +38,12 @@ abstract class GuardServiceBase : LifecycleService() {
     /** Stable notification id of the concrete service. */
     protected abstract val notificationId: Int
 
-    /** `ServiceInfo.FOREGROUND_SERVICE_TYPE_*` the manifest declares for this service. */
-    protected abstract val foregroundServiceType: Int
+    /**
+     * `ServiceInfo.FOREGROUND_SERVICE_TYPE_*` the manifest declares for this service.
+     * Named `declaredForegroundServiceType` on purpose: `foregroundServiceType` would
+     * clash with `Service.getForegroundServiceType()` (API 29+).
+     */
+    protected abstract val declaredForegroundServiceType: Int
 
     /** Channel name / description shown in the system settings. */
     protected abstract fun channelName(): String
@@ -87,7 +91,7 @@ abstract class GuardServiceBase : LifecycleService() {
         ensureChannel()
         val notification = buildNotification(text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(notificationId, notification, foregroundServiceType)
+            startForeground(notificationId, notification, declaredForegroundServiceType)
         } else {
             startForeground(notificationId, notification)
         }

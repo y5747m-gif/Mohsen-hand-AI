@@ -84,7 +84,7 @@ class EyeGuardService : GuardServiceBase(), FaceCameraController.Listener {
 
     override val channelId: String get() = CHANNEL_ID
     override val notificationId: Int get() = NOTIFICATION_ID
-    override val foregroundServiceType: Int
+    override val declaredForegroundServiceType: Int
         get() = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
 
     override fun channelName(): String = getString(R.string.eyeguard_channel_name)
