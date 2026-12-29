@@ -5,11 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0F1115" />
   <title>يلا يا حِشَري - Yalla Ya Hashari</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+  <!--
+    Fully offline: the Cairo font and the MediaPipe Face Detection solution
+    (face_detection.js + the WASM runtime + the short-range model) are bundled in
+    app/src/main/assets/web/. Nothing is fetched from the internet, so protection
+    and the live preview work in airplane mode too.
+    If a bundled file is ever missing/corrupt the page falls back to the CDN below.
+  -->
   <style>
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('web/fonts/cairo-arabic-400-normal.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('web/fonts/cairo-latin-400-normal.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('web/fonts/cairo-arabic-700-normal.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('web/fonts/cairo-latin-700-normal.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 800;
+      font-display: swap;
+      src: url('web/fonts/cairo-arabic-800-normal.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 800;
+      font-display: swap;
+      src: url('web/fonts/cairo-latin-800-normal.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
     :root {
       --bg: #0F1115;
       --card: #1A1E27;
@@ -1131,6 +1183,25 @@
     <canvas id="overlayCanvas"></canvas>
   </div>
 
+  <!--
+    MediaPipe Face Detection runtime. Loaded from the app's own assets first (offline,
+    no network, no CDN outage, no "first run needs internet"). If that ever fails the
+    page silently falls back to the official CDN so protection still works online.
+  -->
+  <script>
+    window.__MP_LOCAL_BASE = 'web/mp/';
+    window.__MP_CDN_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/';
+    window.__MP_BASE = window.__MP_LOCAL_BASE;
+  </script>
+  <script src="web/mp/face_detection.js" onerror="window.__MP_LOCAL_FAILED = true"></script>
+  <script>
+    if (typeof FaceDetection === 'undefined') {
+      // Local runtime missing/corrupt: use the CDN for this session.
+      window.__MP_BASE = window.__MP_CDN_BASE;
+      document.write('<script src="' + window.__MP_CDN_BASE + 'face_detection.js"><\/script>');
+    }
+  </script>
+
   <script>
     (() => {
       // State
@@ -1461,10 +1532,11 @@
       async function initFaceDetection() {
         if (state.faceDetection) return;
         if (typeof FaceDetection === 'undefined') {
-          throw new Error('لم يتم تحميل مكتبة MediaPipe. تأكد من اتصالك بالإنترنت لأول مرة فقط.');
+          throw new Error('تعذّر تحميل محرك الكشف المدمج. أعد تشغيل التطبيق أو ثبّت النسخة من جديد.');
         }
+        const mpBase = window.__MP_BASE || window.__MP_LOCAL_BASE;
         const fd = new FaceDetection({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+          locateFile: (file) => mpBase + file
         });
         const cfg = getSensitivityConfig();
         fd.setOptions({

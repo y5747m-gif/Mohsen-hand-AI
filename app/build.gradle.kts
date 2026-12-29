@@ -20,7 +20,7 @@ val ciVersionCode: Int? = (project.findProperty("versionCode") as String?)?.toIn
 val appVersionCode: Int = ciVersionCode ?: 6
 val appVersionName: String = (project.findProperty("versionName") as String?)
     ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
-    ?: "1.3.1"
+    ?: "2.0.0"
 
 android {
     namespace = "com.handmotion.ai"

@@ -95,6 +95,15 @@
             </intent-filter>
         </activity>
 
+
+        <!-- Full Eye Guard web UI, served offline from the APK assets. -->
+        <activity
+            android:name=".ui.GuardWebActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity" />
+
         <!-- Always-on gesture recognition. Runs the camera + offline classifier and
              executes user-assigned actions. -->
         <service
@@ -137,5 +146,12 @@
             </intent-filter>
         </receiver>
 
+
+        <!-- Self-healing: re-arms/restarts background protection when the system kills it.
+             Not exported: only this app's AlarmManager PendingIntent targets it. -->
+        <receiver
+            android:name=".service.GuardWatchdogReceiver"
+            android:enabled="true"
+            android:exported="false" />
     </application>
 </manifest>

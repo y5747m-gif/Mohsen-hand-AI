@@ -179,4 +179,76 @@
     <string name="library_quick_subtitle">الكف المفتوح، القبضة، مزيج لقطة الشاشة — بلا تسجيل</string>
     <string name="library_quick_enabled_fmt">%1$d جاهزة — اضغط للتعديل</string>
     <string name="action_assignment_quick_fmt">إيماءة سريعة: %1$s %2$s</string>
+
+    <!-- ===== v2.0 لوحة التحكم ===== -->
+    <string name="open_web_ui">افتح الواجهة الكاملة</string>
+    <string name="web_ui_close">إغلاق</string>
+
+    <string name="guard_status_stopped_title">الحماية متوقفة</string>
+    <string name="guard_status_stopped_sub">فعّلها عشان تعرف مين يبص على شاشتك</string>
+    <string name="guard_status_safe_title">آمن — مفيش حد بيبص</string>
+    <string name="guard_status_warn_title">تنبيه — في حد قريب منك</string>
+    <string name="guard_status_alert_title">خطر — في حد بيبص على شاشتك</string>
+    <string name="guard_status_running_sub">الحماية شغالة في الخلفية وفوق التطبيقات</string>
+
+    <string name="guard_action_start">🛡️ فعّل الحماية في الخلفية</string>
+    <string name="guard_action_stop">⏹ إيقاف الحماية</string>
+    <string name="guard_started_toast">الحماية اشتغلت</string>
+    <string name="guard_stopped_toast">الحماية اتوقفت</string>
+    <string name="guard_start_failed">النظام رفض تشغيل الحماية. افتح التطبيق وجرّب تاني.</string>
+
+    <string name="guard_metric_faces">أوجه</string>
+    <string name="guard_metric_fps">إطار/ث</string>
+    <string name="guard_metric_alerts">تنبيهات اليوم</string>
+    <string name="guard_metric_uptime">مدة التشغيل</string>
+
+    <string name="perm_section_title">الأذونات</string>
+    <string name="perm_section_sub">كل اللي تحت اختياري ما عدا الكاميرا — وكل واحد بيفتح جزء من الحماية.</string>
+    <string name="perm_fix">إصلاح</string>
+    <string name="perm_fix_failed">مش قادر أفتح شاشة النظام على الجهاز ده</string>
+    <string name="perm_camera_title">الكاميرا</string>
+    <string name="perm_camera_why">مطلوبة — بالكاميرا الأمامية الحماية تشوف الشخص التاني.</string>
+    <string name="perm_notifications_title">الإشعارات</string>
+    <string name="perm_notifications_why">إشعار الحماية الدائم وإشعارات الخطر.</string>
+    <string name="perm_notifications_ok">مش مطلوبة على نسخة أندرويد دي</string>
+    <string name="perm_overlay_title">العرض فوق التطبيقات</string>
+    <string name="perm_overlay_why">ترسم الفقاعة العائمة فوق التطبيقات التانية.</string>
+    <string name="perm_overlay_hint">نصيحة: اسمح بـ«العرض فوق التطبيقات» عشان تشوف الفقاعة العائمة.</string>
+    <string name="perm_battery_title">تجاهل توفير البطارية</string>
+    <string name="perm_battery_why">يمنع النظام يقتل الحماية وقت النوم.</string>
+    <string name="perm_accessibility_title">خدمة الوصول</string>
+    <string name="perm_accessibility_why">اختيارية — للإيماءات زي الرجوع والرئيسية بس.</string>
+
+    <string name="calib_section_title">الضبط الدقيق</string>
+    <string name="calib_section_sub">التغييرات تتطبق فورًا من غير ما تعيد تشغيل الحماية.</string>
+    <string name="calib_sensitivity">الحساسية</string>
+    <string name="calib_sensitivity_low">منخفضة</string>
+    <string name="calib_sensitivity_medium">متوسطة</string>
+    <string name="calib_sensitivity_high">عالية</string>
+    <string name="calib_sound">صوت التنبيه</string>
+    <string name="calib_vibration">اهتزاز</string>
+    <string name="calib_overlay">الفقاعة العائمة</string>
+    <string name="calib_threat_notifications">إشعار الخطر</string>
+    <string name="calib_reset">إعادة الضبط الافتراضي</string>
+    <string name="calib_reset_done">تم إرجاع الإعدادات الافتراضية</string>
+
+    <string name="diag_section_title">حالة المحرك</string>
+    <string name="diag_service">الخدمة</string>
+    <string name="diag_camera">الكاميرا</string>
+    <string name="diag_delegate">المعالج</string>
+    <string name="diag_watchdog">الحارس</string>
+    <string name="diag_on">شغال</string>
+    <string name="diag_off">متوقف</string>
+    <string name="diag_service_value">الخدمة: %1$s</string>
+    <string name="diag_camera_value">الكاميرا: %1$s · %2$d وجه · %3$d إطار/ث</string>
+    <string name="diag_delegate_value">المعالج: %1$s</string>
+    <string name="diag_watchdog_value">الحارس: %1$s · آخر نبضة %2$s</string>
+
+    <string name="camera_permission_required">إذن الكاميرا مطلوب عشان الحماية تشتغل</string>
+    <string name="guard_far_suffix"> من بعيد</string>
+
+    <string name="eyeguard_notif_starting">🛡️ جاري تشغيل الحماية...</string>
+    <string name="eyeguard_notif_running">🛡️ الحماية تعمل · %1$d وجه · %2$d إطار/ث</string>
+    <string name="eyeguard_notif_running_short">🛡️ الحماية تعمل</string>
+    <string name="eyeguard_notif_threat">🚨 متطفل %1$s ينظر إلى شاشتك</string>
 </resources>
