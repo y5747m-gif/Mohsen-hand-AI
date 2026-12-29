@@ -9,19 +9,35 @@ on:
 permissions:
   contents: write
 
+# A newer push supersedes an older one for the same ref, so we never burn runner
+# minutes (or publish a stale APK) for a commit that is already outdated.
+concurrency:
+  group: apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      # The release fallback key is the Gradle debug keystore. On a fresh runner it
+      # would be regenerated with a *different* key on every build, which makes
+      # Android reject the download as an update ("App not installed" / signature
+      # mismatch). Persisting it keeps one stable key for all builds.
+      - name: Restore stable signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
 
       - name: Set up Android SDK
         run: |
@@ -33,19 +49,14 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
-      - name: Resolve app version
-        id: version
-        run: |
-          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
-          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
-          echo "name=${VERSION_NAME:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "code=${VERSION_CODE:-0}" >> "$GITHUB_OUTPUT"
-          echo "App version: ${VERSION_NAME:-unknown} (code ${VERSION_CODE:-0})"
-
+      # versionCode comes from the CI run number: strictly increasing, so every new
+      # APK really updates the installed copy instead of being rejected as a
+      # downgrade or a duplicate.
       - name: Build debug APK
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon \
+            -PversionCode="${{ github.run_number }}" 2>&1 | tee build-debug.log
 
       - name: Build release APK
         env:
@@ -55,7 +66,67 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee build-release.log
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon \
+            -PversionCode="${{ github.run_number }}" 2>&1 | tee build-release.log
+
+      - name: Read version from the built APK
+        id: version
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          [ -f "$APK" ] || APK=app/build/outputs/apk/debug/app-debug.apk
+          BADGING=$("$BT/aapt2" dump badging "$APK")
+          NAME=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p" | head -1)
+          CODE=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          echo "name=${NAME:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE:-0}" >> "$GITHUB_OUTPUT"
+          echo "App version: ${NAME:-unknown} (code ${CODE:-0})"
+
+      # Fails loudly (with a readable message) if the APK is unsigned, unparsable
+      # or missing the phone ABIs, instead of the opaque "exit code 1" that used
+      # to appear when the release APK was never produced at all.
+      - name: Verify APK is valid, signed and installable
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error title=Release APK missing::$APK was not produced by :app:assembleRelease"
+            exit 1
+          fi
+          echo "===== badging ====="
+          BADGING=$("$BT/aapt2" dump badging "$APK")
+          printf '%s\n' "$BADGING" | head -5
+          if ! printf '%s\n' "$BADGING" | grep -q "native-code:.*arm64-v8a"; then
+            echo "::error title=APK has no arm64-v8a libraries::The APK cannot run on 64-bit phones."
+            exit 1
+          fi
+          if printf '%s\n' "$BADGING" | grep -q "application-debuggable"; then
+            echo "::warning title=Release APK is debuggable::Release build is marked debuggable."
+          fi
+          echo "===== signature ====="
+          if ! "$BT/apksigner" verify --print-certs -v "$APK"; then
+            echo "::error title=APK signature invalid::apksigner rejected $APK"
+            exit 1
+          fi
+          CERT=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          {
+            echo "## ✅ APK built and verified"
+            echo ""
+            echo "| field | value |"
+            echo "|---|---|"
+            echo "| package | \`$CERT\` |"
+            echo "| version | \`${{ steps.version.outputs.name }}\` |"
+            echo "| versionCode | \`${{ steps.version.outputs.code }}\` |"
+            echo "| size | $(stat -c%s "$APK") bytes |"
+            echo "| sha256 | \`$(sha256sum "$APK" | cut -d' ' -f1)\` |"
+            echo "| signer | \`$("$BT/apksigner" verify --print-certs "$APK" | grep -i 'certificate DN' | head -1 | sed 's/.*: //')\` |"
+            echo "| ABIs | $(printf '%s\n' "$BADGING" | sed -n 's/^native-code: //p' | head -1) |"
+            echo ""
+            echo "Download the APK from the **eyeguard-release** artifact of this run."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "APK verified: $(stat -c%s "$APK") bytes"
 
       - name: Report build errors as annotations
         if: failure()
@@ -107,15 +178,18 @@ jobs:
       - name: Publish GitHub Release with APKs
         # Publish only from main pushes so feature branches don't spam releases
         # and 'releases/latest' always tracks a real main build.
+        # Only the *release* APK is attached: shipping app-debug.apk too gave users
+        # two installable packages (com.handmotion.ai and .debug) and the wrong
+        # download once cost them their saved gestures.
         if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_id }}
-          name: Yalla Ya Hashari (يلا يا حِشَري) v${{ steps.version.outputs.name }} (build ${{ github.run_number }})
+          name: Yalla Ya Hashari (يلا يا حِشَري) v${{ steps.version.outputs.name }} (build ${{ steps.version.outputs.code }})
           body: |
             Version ${{ steps.version.outputs.name }} (versionCode ${{ steps.version.outputs.code }}), built from commit ${{ github.sha }}.
             Download **app-release.apk** below and install it on your Android phone (Android 8.0+).
+            If an older copy is already installed, uninstall it once — earlier APKs were signed with a key that changed on every build, so this build cannot overwrite them.
             Website download button: https://mohsen-hand-ai.vercel.app
           files: |
-            app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk

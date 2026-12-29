@@ -109,5 +109,29 @@ Example: `Open palm → Point → Swipe left` → *Launch camera*.
 ## 8. CI
 
 `.github/workflows/android.yml` builds both APKs on every push and pull request and
-uploads them as artifacts (`handmotion-debug`, `handmotion-release`). Release signing
+uploads them as artifacts (`eyeguard-debug`, `eyeguard-release`). Release signing
 uses the repository secrets listed above when they are configured.
+
+What the workflow guarantees, so a failing run never again ends in a bare
+*"Process completed with exit code 1"*:
+
+| Step | Why it exists |
+|---|---|
+| `Restore stable signing key` | Caches `~/.android/debug.keystore`. A fresh runner used to generate a **new** signing key on every build, so Android rejected every new download as an update (*App not installed*). One cached key = one signature = updates install over the old copy. |
+| `-PversionCode=<run number>` | `versionCode` grows with every build. A frozen `versionCode` (it was `5` for months) makes Android refuse the APK as a downgrade/duplicate. CI ignores the local fallback and passes the run number; local builds use `6` unless you pass `-PversionCode=`. |
+| `Verify APK is valid, signed and installable` | Runs `aapt2 dump badging` and `apksigner verify` on the produced APK, checks the `arm64-v8a` native libraries are inside, and fails with a **named** error instead of an opaque exit code. |
+| `Report build errors as annotations` | On failure, the Kotlin/Gradle error lines are surfaced as a run annotation, so the reason is visible on the summary page without downloading the log. |
+
+Only `app-release.apk` is attached to the GitHub Release. The debug APK
+(`com.handmotion.ai.debug`, separate app, separate database) stays in the workflow
+artifacts — publishing both used to send people to the wrong package.
+
+## 9. Troubleshooting an APK build
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Execution failed for task ':app:compileDebugKotlin'` | A Kotlin compile error. | Open the run → **Summary** annotation *Build failure details*; it lists `e: file:line` errors. |
+| *App not installed* / *signature mismatch* when updating | The installed copy was signed with an older key. | Uninstall the old app once (this also drops its Room database), then install the new APK. From this build onwards the key is stable. |
+| *There was a problem parsing the package* | The downloaded file is an HTML page, not an APK (a redirect saved with `download`). | Use the site button (`/downloads/handmotion-ai.apk` → 302 → GitHub Releases) or the **Releases** page directly. |
+| *App not compatible* on the phone | An ABI was filtered out. | `ndk { abiFilters }` must keep `arm64-v8a` (and `armeabi-v7a` for 32-bit phones). The verify step now fails the build if `arm64-v8a` is missing. |
+| Release APK built but no GitHub Release | Releases are published **only** from `main` pushes. | Merge to `main`, or download the `eyeguard-release` artifact from the run. |

@@ -7,6 +7,21 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// ---------------------------------------------------------------------------
+// Version numbers
+// ---------------------------------------------------------------------------
+// versionCode must *increase* with every published APK, otherwise Android
+// refuses the install ("App not installed" / downgrade) and the download can
+// never update an older copy on the phone. CI therefore passes
+// `-PversionCode=${{ github.run_number }}`, which is strictly monotonic.
+// Local builds fall back to a fixed value.
+val ciVersionCode: Int? = (project.findProperty("versionCode") as String?)?.toIntOrNull()
+    ?: System.getenv("VERSION_CODE")?.toIntOrNull()
+val appVersionCode: Int = ciVersionCode ?: 6
+val appVersionName: String = (project.findProperty("versionName") as String?)
+    ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
+    ?: "1.3.1"
+
 android {
     namespace = "com.handmotion.ai"
     compileSdk = 35
@@ -15,8 +30,8 @@ android {
         applicationId = "com.handmotion.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -39,16 +54,31 @@ android {
             // the secret is not configured — so blank must be treated as "absent",
             // otherwise we would configure a signing block pointing at file("").
             fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
-            val keystoreFile = env("KEYSTORE_FILE")
-                ?: (rootProject.file("local.properties").takeIf { it.exists() }?.let {
-                    Properties().apply { load(FileInputStream(it)) }
-                        .getProperty("KEYSTORE_FILE")?.takeIf { p -> p.isNotBlank() }
-                })
-            if (keystoreFile != null) {
+            val localProps = rootProject.file("local.properties").takeIf { it.exists() }?.let {
+                Properties().apply { load(FileInputStream(it)) }
+            }
+            fun prop(name: String): String? = env(name)
+                ?: localProps?.getProperty(name)?.takeIf { p -> p.isNotBlank() }
+
+            val keystoreFile = prop("KEYSTORE_FILE")
+            val storePass = prop("KEYSTORE_PASSWORD")
+            val alias = prop("KEY_ALIAS")
+            val keyPass = prop("KEY_PASSWORD") ?: storePass
+
+            // Only use a custom keystore when everything is present. A half-configured
+            // keystore used to fail the whole release build with an opaque error; the
+            // debug fallback always produces an installable APK instead.
+            if (keystoreFile != null && storePass != null && alias != null) {
                 storeFile = file(keystoreFile)
-                storePassword = env("KEYSTORE_PASSWORD")
-                keyAlias = env("KEY_ALIAS")
-                keyPassword = env("KEY_PASSWORD")
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+                // .p12/.pfx keystores must be read as PKCS12 (Java's default is JKS).
+                storeType = if (keystoreFile.endsWith(".p12") || keystoreFile.endsWith(".pfx")) {
+                    "PKCS12"
+                } else {
+                    "JKS"
+                }
             } else {
                 initWith(getByName("debug"))
             }
