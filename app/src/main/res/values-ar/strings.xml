@@ -16,6 +16,12 @@
     <string name="notification_title">HandMotion AI ينتبه لحركات يدك</string>
     <string name="notification_text">تنفيذ واحدة من إيماءاتك سيشغّل الإجراء المرتبط بها.</string>
     <string name="action_stop">إيقاف التعرف</string>
+
+    <!-- Eye Guard background protection -->
+    <string name="eyeguard_channel_name">حماية عين تانية</string>
+    <string name="eyeguard_channel_description">يُبقي حماية الوجه شغالة في الخلفية وفوق التطبيقات.</string>
+    <string name="eyeguard_notification_title">عين تانية بتحميك دلوقتي</string>
+    <string name="eyeguard_action_stop">إيقاف الحماية</string>
     <string name="accessibility_service_label">إيماءات HandMotion AI</string>
     <string name="accessibility_service_description">ينفذ إجراءات النظام التي تربطها بالإيماءات: رجوع، الرئيسية، التطبيقات الأخيرة، الإشعارات، التمرير، ونقرات بسيطة. لا يقرأ محتوى الشاشة أبدًا.</string>
 

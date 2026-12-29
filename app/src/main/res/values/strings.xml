@@ -15,6 +15,12 @@
     <string name="notification_title">HandMotion AI is listening</string>
     <string name="notification_text">Performing one of your gestures will trigger its action.</string>
     <string name="action_stop">Stop recognition</string>
+
+    <!-- Eye Guard background protection -->
+    <string name="eyeguard_channel_name">Eye Guard protection</string>
+    <string name="eyeguard_channel_description">Keeps face protection running in the background and over other apps.</string>
+    <string name="eyeguard_notification_title">Eye Guard is protecting you</string>
+    <string name="eyeguard_action_stop">Stop protection</string>
     <string name="accessibility_service_label">HandMotion AI gestures</string>
     <string name="accessibility_service_description">Executes the system actions you assign to gestures: Back, Home, Recents, Notifications, scrolling and simple taps. It never reads screen content.</string>
 

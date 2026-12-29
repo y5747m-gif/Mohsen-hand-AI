@@ -39,6 +39,12 @@ class BootReceiver : BroadcastReceiver() {
                         appContext, Intent(appContext, RecognitionService::class.java)
                     )
                 }
+                if (settings.eyeGuardEnabled.first()) {
+                    // Eye Guard background protection resumes after a reboot too.
+                    ContextCompat.startForegroundService(
+                        appContext, Intent(appContext, EyeGuardService::class.java)
+                    )
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "Could not restart recognition after boot", t)
             } finally {

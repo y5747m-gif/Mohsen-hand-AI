@@ -1822,6 +1822,13 @@
           if (panel) panel.classList.add('active');
         });
       });
+
+      // Expose the protection controls to the native shell (MainActivity) so the
+      // camera can be handed over to the background Eye Guard service when the user
+      // leaves the app, and taken back when they return.
+      window.stopProtection = stopProtection;
+      window.startProtection = startProtection;
+      window.isProtectionRunning = () => state.running;
     })();
   </script>
 </body>
