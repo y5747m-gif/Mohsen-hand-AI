@@ -15,6 +15,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.lifecycle.lifecycleScope
 import com.handmotion.ai.R
 import com.handmotion.ai.camera.CameraCoordinator
 import com.handmotion.ai.camera.FaceCameraController
