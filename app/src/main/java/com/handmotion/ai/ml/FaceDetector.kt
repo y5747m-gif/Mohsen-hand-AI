@@ -90,22 +90,26 @@ class FaceDetector(
             Log.w(TAG, "detections() failed", t)
             return
         }
-        // The Tasks Vision API already reports bounding boxes and keypoints in
-        // **normalized** coordinates (0..1 of the image size) — the official Android
-        // sample multiplies them by the image size only to draw on a canvas. Dividing
-        // by the pixel dimensions here would crush every face to a point at the
-        // origin and break area ratios, gaze geometry and intruder direction.
+        // The Tasks Vision API (`components.containers.Detection`) already reports
+        // bounding boxes (android.graphics.RectF) and keypoints
+        // (Optional<List<NormalizedKeypoint>>) in **normalized** coordinates (0..1 of
+        // the image size) — the official Android samples multiply them by the image
+        // size only to draw on a canvas. Dividing by the pixel dimensions here would
+        // crush every face to a point at the origin and break area ratios, gaze
+        // geometry and intruder direction.
         val faces = detections.mapNotNull { detection ->
             val box = try {
                 detection.boundingBox()
             } catch (t: Throwable) {
                 null
             } ?: return@mapNotNull null
-            val boxW = box.width().toFloat()
-            val boxH = box.height().toFloat()
+            val boxW = box.width()
+            val boxH = box.height()
             if (boxW <= 0f || boxH <= 0f) return@mapNotNull null
             val keypoints = try {
-                detection.keypoints().map { kp -> kp.x().coerceIn(0f, 1f) to kp.y().coerceIn(0f, 1f) }
+                detection.keypoints().orElse(emptyList()).map { kp ->
+                    kp.x().coerceIn(0f, 1f) to kp.y().coerceIn(0f, 1f)
+                }
             } catch (t: Throwable) {
                 emptyList()
             }
@@ -115,8 +119,8 @@ class FaceDetector(
                 0f
             }
             FaceInfo(
-                cx = ((box.originX() + boxW / 2f)).coerceIn(0f, 1f),
-                cy = ((box.originY() + boxH / 2f)).coerceIn(0f, 1f),
+                cx = box.centerX().coerceIn(0f, 1f),
+                cy = box.centerY().coerceIn(0f, 1f),
                 w = boxW,
                 h = boxH,
                 keypoints = keypoints,
